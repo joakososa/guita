@@ -1,16 +1,14 @@
-# ping
+# guita
 
-Stage-1 proof system of Joaquin's personal systems, and the **template** every other system (Libreta, Mesa,
-Finanzas…) is created from.
-
-It proves the whole chain with throwaway data: a Cloudflare Worker with a D1 database, an installable PWA, a
-private API behind Cloudflare Access, an audit log, deploy on merge, and (next PR) an MCP connector for Claude.
+Joaquin's personal finance app: load an expense with a phrase, build the month's budget, and see what is left, what is
+due and whether a purchase is a good idea. Created from the [`ping`](https://github.com/joakososa/ping) template; until
+the first delivery is built it still has the template's notes example (see [docs/PLAN.md](docs/PLAN.md)).
 
 ```
-browser / Android PWA ──▶ Cloudflare Access (only Joaquin) ──▶ Worker "ping" ──▶ D1 "ping"
+browser / Android PWA ──▶ Cloudflare Access (only Joaquin) ──▶ Worker "guita" ──▶ D1 "guita"
                                                                  ├─ web/      static PWA (no Worker code runs)
                                                                  ├─ /api/*    JSON API, re-checks the Access JWT
-                                                                 └─ /mcp      MCP connector (next PR)
+                                                                 └─ /mcp      MCP connector for Claude
 ```
 
 ## Layout
@@ -19,7 +17,7 @@ browser / Android PWA ──▶ Cloudflare Access (only Joaquin) ──▶ Worke
 | --- | --- |
 | `src/core/` | **Template code**, copied as-is into every system: Access JWT verification, audit log |
 | `src/notes.ts` | Data access for this system (shared by the API and the MCP tools) |
-| `src/mcp.ts` | MCP connector: stateless `POST /mcp`, tools `ping_list_notes` and `ping_add_note` (ADR-0013) |
+| `src/mcp.ts` | MCP connector: stateless `POST /mcp`, tools `guita_list_notes` and `guita_add_note` (ADR-0013) |
 | `src/app.ts` | Hono app: `/api/*` and `/mcp` routes, `no-store`, Access middleware, static fallback |
 | `src/index.ts` | Worker entry |
 | `web/` | PWA: `index.html`, `app.js`, `styles.css`, `manifest.webmanifest`, `sw.js`, `icons/` |
@@ -46,56 +44,36 @@ That is on purpose (fail closed). The tests cover the API with locally signed to
 
 ## Setup (once, in Joaquin's personal Cloudflare account)
 
-1. **D1:** database `ping` (done; its id is in `wrangler.jsonc`).
+1. **D1:** Storage & databases → D1 → Create database, name `guita`. Its **Database ID** (not a secret) goes in
+   `wrangler.jsonc` in place of the zeros, through a PR.
 2. **Team domain:** `joakososa.cloudflareaccess.com` (done; in `wrangler.jsonc` as `vars.TEAM_DOMAIN`).
 3. **Access application** (first, so the domain is protected from the moment it exists): Zero Trust → Access →
-   Applications → Add → Self-hosted, domain `ping.joakososa.dev`. Policy: Allow, include Emails = Joaquin's email.
+   Applications → Add → Self-hosted, domain `guita.joakososa.dev`. Policy: Allow, include Emails = Joaquin's email.
    Session duration: 1 month. Copy the **Application Audience (AUD) tag**.
-4. **Deploy on merge (Workers Builds):** Workers & Pages → Create → Import a repository → `joakososa/ping`.
+4. **Deploy on merge (Workers Builds):** Workers & Pages → Create → Import a repository → `joakososa/guita`.
    - Build command `npm run check`; deploy command `npm run deploy` (applies the D1 migrations, then deploys);
      production branch `main`.
    - **Enable Preview builds: off** (leave the Preview command as it is; it is not used). A Worker connected today
      gets Cloudflare's preview model: the Preview command must run `npx wrangler preview`, which needs a `previews`
      block and creates public preview URLs that bypass Access. GitHub CI already tests every branch; only `main` is
-     deployed. (`ping` and the site do build their branches: on 2026-11-29 their branch command was changed by hand
-     from the default `npx wrangler preview` to `npx wrangler versions upload`, which uploads a version with no
-     traffic and no URL.)
+     deployed.
    - **API token** (Advanced settings): **Create new token**, one per system, so revoking it never breaks another
      one. Cloudflare creates it with the permissions the deploy needs, D1 Storage (edit) included, so the migrations
      apply. No Cloudflare token is stored in GitHub.
    - The first build creates the Worker. Until step 5 is done, `/api` answers 500 on purpose (fails closed).
-5. **Worker secrets** (Workers & Pages → ping → Settings → Variables and Secrets, type *Secret*; the Worker exists
+5. **Worker secrets** (Workers & Pages → guita → Settings → Variables and Secrets, type *Secret*; the Worker exists
    after step 4): `POLICY_AUD` = the AUD tag, `ALLOWED_EMAIL` = Joaquin's email. Secrets are kept across deploys.
 6. **Checklist after the first deploy:**
-   - [ ] `https://ping.joakososa.dev` asks for the Access login, then opens.
-   - [ ] Workers & Pages → ping → Settings → Domains & Routes: **workers.dev and Preview URLs disabled**.
-   - [ ] `curl -i https://ping.joakososa.dev/api/notes` without logging in does not return notes.
+   - [ ] `https://guita.joakososa.dev` asks for the Access login, then opens.
+   - [ ] Workers & Pages → guita → Settings → Domains & Routes: **workers.dev and Preview URLs disabled**.
+   - [ ] `curl -i https://guita.joakososa.dev/api/notes` without logging in does not return notes.
    - [ ] Install on Android (Chrome menu → Add to home screen / Install app) and add a note.
    - [ ] A row appears in `audit_log` for every write (D1 console: `SELECT * FROM audit_log ORDER BY id DESC`).
 7. **MCP connector for Claude** (ADR-0013, MCP connector authenticated by Access Managed OAuth):
-   - Zero Trust → Access controls → Applications → `ping` → Edit → **Advanced settings** → turn on **Managed OAuth**
+   - Zero Trust → Access controls → Applications → `guita` → Edit → **Advanced settings** → turn on **Managed OAuth**
      (beta). Allowed redirect URIs: `https://claude.ai/api/mcp/auth_callback` and
      `https://claude.com/api/mcp/auth_callback`. Access token lifetime 15 minutes; grant session duration 30 days.
      Localhost and loopback clients off. **Save** (the button is at the bottom of the page).
-   - If the zone has Bot Fight Mode, "Block AI bots" or WAF rules, make sure they do not block `ping.joakososa.dev/mcp`.
-   - In Claude (web): Settings → Connectors → Add custom connector → `https://ping.joakososa.dev/mcp` → Connect →
+   - If the zone has Bot Fight Mode, "Block AI bots" or WAF rules, make sure they do not block `guita.joakososa.dev/mcp`.
+   - In Claude (web): Settings → Connectors → Add custom connector → `https://guita.joakososa.dev/mcp` → Connect →
      Access login. Then run the hand checks at the end of `docs/specs/mcp.md`.
-
-## Creating a new system from this template
-Learned building `libreta` (its PRs #8 and #11 are worked examples).
-
-1. GitHub → *Use this template* → new repo. Public or private per the repo visibility rule in `AGENTS.md` (public
-   repos: secret scanning and push protection on). Turn on *Automatically delete head branches* (stacked PRs).
-2. Rename `ping` in its own PR, before the Cloudflare setup: `wrangler.jsonc` (Worker name, route/custom domain,
-   D1 `database_name` and `database_id`), `package.json`, `test/helpers.ts`, `web/manifest.webmanifest`,
-   `web/index.html`, the service worker cache name and the README setup steps; then `npm run types`.
-3. Rewrite the top of `AGENTS.md` and its repo-specific rules for the system. Keep `src/core/` and the ADRs
-   (continue the numbering; reset `docs/PLAN.md`, keeping its `Depends on` column and "Parallel work" note).
-   Replace the specs, the migrations, the routes in `src/app.ts`, the MCP tools and the PWA with the system's own.
-4. Keep the **notes example** until the system's first real feature (API and MCP tools) replaces it, then remove it
-   in its own PR: `src/notes.ts`, its routes in `src/app.ts`, the `ping_*` tools in `src/mcp.ts`,
-   `test/notes.test.ts`, `docs/specs/notes.md` and `docs/tests/notes.md`, its paths in `docs/contracts/openapi.yaml`, its table in `docs/contracts/database.odcs.yaml`, and the
-   table through a new migration (`DROP TABLE notes` is safe only while the database has no real data). **Move the
-   audit rules first:** `AUD-*` live in the notes spec, so the new feature's spec must state them for its own
-   entities before the notes spec goes.
-5. Repeat "Setup" for the new database, Access application and Worker.

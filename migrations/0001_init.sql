@@ -1,4 +1,4 @@
--- ping: the stage-1 proof system and template for every other system.
+-- guita: tables that come from the ping template.
 
 CREATE TABLE notes (
   id          TEXT PRIMARY KEY,                -- client-generated UUID (makes creation idempotent)

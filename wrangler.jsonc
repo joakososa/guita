@@ -1,6 +1,6 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "ping",
+  "name": "guita",
   "main": "src/index.ts",
   "compatibility_date": "2026-11-01",
 
@@ -8,7 +8,7 @@
   // workers.dev and preview URLs would bypass Access, so both stay off.
   "workers_dev": false,
   "preview_urls": false,
-  "routes": [{ "pattern": "ping.joakososa.dev", "custom_domain": true }],
+  "routes": [{ "pattern": "guita.joakososa.dev", "custom_domain": true }],
 
   // The PWA. Static files are served directly; only /api/* and the MCP endpoint run the Worker.
   "assets": {
@@ -20,8 +20,9 @@
   "d1_databases": [
     {
       "binding": "DB",
-      "database_name": "ping",
-      "database_id": "9a0fefef-30ef-4750-8af5-26747ee70772",
+      "database_name": "guita",
+      // Placeholder until the database exists (row 2 of docs/PLAN.md): a deploy fails instead of using another one.
+      "database_id": "00000000-0000-0000-0000-000000000000",
       "migrations_dir": "migrations"
     }
   ],

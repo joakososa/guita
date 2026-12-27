@@ -1,8 +1,8 @@
-# HTTP contract of ping (ADR-0014). `test/contract-api.test.ts` calls every operation, checks that each answer's
+# HTTP contract of guita (ADR-0014). `test/contract-api.test.ts` calls every operation, checks that each answer's
 # status is documented here and that its body matches the schema, and that every documented answer is exercised.
 openapi: 3.1.0
 info:
-  title: ping
+  title: guita
   version: 1.0.0
   description: >-
     Private API of the stage-1 proof system and template. Behind Cloudflare Access: the browser or the MCP client
@@ -10,7 +10,7 @@ info:
     Cloudflare Access as the gate, JWT re-checked in the Worker). JSON in and out; names in English (ADR-0010).
     Every response, errors included, has `Cache-Control: no-store`.
 servers:
-  - url: https://ping.joakososa.dev
+  - url: https://guita.joakososa.dev
 security:
   - access: []
 

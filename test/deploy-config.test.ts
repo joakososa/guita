@@ -14,6 +14,7 @@ describe("Deploy configuration (wrangler.jsonc)", () => {
     expect(config.name).toBe("guita");
     expect(config.routes).toEqual([{ pattern: "guita.joakososa.dev", custom_domain: true }]);
     expect(config.d1_databases.map((d: { database_name: string }) => d.database_name)).toEqual(["guita"]);
+    expect(config.d1_databases[0].database_id).toMatch(/^(?!0{8})[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/); // no placeholder
     expect(wranglerText).not.toContain("9a0fefef-30ef-4750-8af5-26747ee70772"); // ping's database
   });
 

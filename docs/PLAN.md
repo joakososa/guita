@@ -17,11 +17,12 @@ Goal, not a promise: deliveries 1 and 2 by 2027-01-04, the first payday of the y
 
 | # | PR or step | Status | Depends on |
 | --- | --- | --- | --- |
-| 1 | Rename `ping` to `guita`: configuration, `AGENTS.md`, README, this plan | In review | — |
-| 2 | Cloudflare, by Joaquin: D1 database, Access application (README, Setup 1 and 3); its database id in `wrangler.jsonc` | To do | 1 |
-| 3 | Specs of delivery 1, ADRs of the technical decisions, design rules, contracts | To do | Joaquin's OK to the specs proposed in the chat |
+| 1 | Rename `ping` to `guita`: configuration, `AGENTS.md`, README, this plan | Done (#1, 2026-12-28) | — |
+| 2 | Cloudflare, by Joaquin: D1 database, Access application (README, Setup 1 and 3); its database id in `wrangler.jsonc` | Created 2026-12-28; the id in review with 3 | — |
+| 3 | Specs of delivery 1 (approved 2026-12-28), ADRs of the technical decisions, design rules | In review | — |
+| 3b | Contracts of delivery 1: database and API | To do | 3 |
 | 4 | Reading a phrase (amount, currency, date, card, category), with its tests | To do | 3 |
-| 5 | Database and API: expenses, categories, learned words, download | To do | 1, 3 |
+| 5 | Database and API: expenses, categories, learned words, download | To do | 3b |
 | 6 | Dollar rate (Bancor and Ciudad) | To do | 3 |
 | 7 | Screens: visual base, Cargar, Días, Más | To do | 4, 5 |
 | 8 | The notes example goes | To do | 7 |
@@ -44,7 +45,7 @@ Goal, not a promise: deliveries 1 and 2 by 2027-01-04, the first payday of the y
 | 25 | Task in Libreta (needs a small change in `libreta`) | To do | 17 |
 | 26 | Second person | To do | 9 |
 
-**Parallel work:** 1 and 3 can run together; then 4, 5 and 6. In each delivery, the rules and the server (11 and 12,
+**Parallel work:** after 3, rows 3b, 4 and 6 can run together; then 5. In each delivery, the rules and the server (11 and 12,
 15 and 16). 19 and 20, once their contract is merged. 22 to 26 among themselves. Not to share: the contracts and
 `src/app.ts` (one PR at a time) and `web/`. Steps 2 and 9 only Joaquin can do. His review is the bottleneck, so at
 most two PRs are open at once.

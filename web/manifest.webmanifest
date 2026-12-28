@@ -1,7 +1,7 @@
 {
-  "name": "Ping",
-  "short_name": "Ping",
-  "description": "Sistema de prueba: Worker + D1 detrás de Cloudflare Access.",
+  "name": "Guita",
+  "short_name": "Guita",
+  "description": "Mis gastos y mi presupuesto.",
   "lang": "es",
   "start_url": "/",
   "scope": "/",

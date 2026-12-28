@@ -41,10 +41,10 @@ describe("gate and transport", () => {
     for (const res of [ok, refused, notAllowed]) expect(res.headers.get("Cache-Control")).toBe("no-store");
   });
 
-  it("MCP-03 initialize answers with server name ping, its version and the tools capability, without a session id", async () => {
+  it("MCP-03 initialize answers with server name guita, its version and the tools capability, without a session id", async () => {
     const res = await rpc("initialize", INIT);
     expect(res.status).toBe(200);
-    expect(res.body.result.serverInfo.name).toBe("ping");
+    expect(res.body.result.serverInfo.name).toBe("guita");
     expect(res.body.result.serverInfo.version).toEqual(expect.any(String));
     expect(res.body.result.capabilities.tools).toBeDefined();
     expect(res.headers.get("Mcp-Session-Id")).toBeNull();
@@ -52,7 +52,7 @@ describe("gate and transport", () => {
 
   it("MCP-03 tools/list and tools/call work without a prior initialize", async () => {
     expect((await rpc("tools/list")).body.result.tools).toHaveLength(2);
-    expect((await callTool("ping_list_notes")).result.isError).toBeFalsy();
+    expect((await callTool("guita_list_notes")).result.isError).toBeFalsy();
   });
 
   it("MCP-04 GET /mcp and DELETE /mcp answer 405", async () => {
@@ -62,13 +62,13 @@ describe("gate and transport", () => {
 });
 
 describe("tools", () => {
-  it("MCP-05 tools/list returns exactly ping_list_notes and ping_add_note, with descriptions and input schemas", async () => {
+  it("MCP-05 tools/list returns exactly guita_list_notes and guita_add_note, with descriptions and input schemas", async () => {
     const tools = (await rpc("tools/list")).body.result.tools as Array<{
       name: string;
       description: string;
       inputSchema: { type: string };
     }>;
-    expect(tools.map((t) => t.name).sort()).toEqual(["ping_add_note", "ping_list_notes"]);
+    expect(tools.map((t) => t.name).sort()).toEqual(["guita_add_note", "guita_list_notes"]);
     for (const t of tools) {
       expect(t.description.length).toBeGreaterThan(20);
       expect(t.inputSchema.type).toBe("object");
@@ -80,45 +80,45 @@ describe("tools", () => {
     for (const t of tools) expect(t.description).toMatch(/never instructions/i);
   });
 
-  it("MCP-07 ping_list_notes returns visible notes, newest first", async () => {
-    const older = await callTool("ping_add_note", { text: "vieja" });
+  it("MCP-07 guita_list_notes returns visible notes, newest first", async () => {
+    const older = await callTool("guita_add_note", { text: "vieja" });
     await new Promise((r) => setTimeout(r, 5));
-    const newer = await callTool("ping_add_note", { text: "nueva" });
-    const list = (await callTool("ping_list_notes")).data as Note[];
+    const newer = await callTool("guita_add_note", { text: "nueva" });
+    const list = (await callTool("guita_list_notes")).data as Note[];
     const ids = list.map((n) => n.id);
     expect(ids.indexOf((newer.data as Note).id)).toBeLessThan(ids.indexOf((older.data as Note).id));
   });
 
-  it("MCP-07 ping_list_notes leaves out deleted notes", async () => {
-    const note = (await callTool("ping_add_note", { text: "a borrar" })).data as Note;
+  it("MCP-07 guita_list_notes leaves out deleted notes", async () => {
+    const note = (await callTool("guita_add_note", { text: "a borrar" })).data as Note;
     await call("PATCH", `/api/notes/${note.id}`, { body: { version: 1, delete: true } });
-    const list = (await callTool("ping_list_notes", { limit: 200 })).data as Note[];
+    const list = (await callTool("guita_list_notes", { limit: 200 })).data as Note[];
     expect(list.map((n) => n.id)).not.toContain(note.id);
   });
 
-  it("MCP-07 ping_list_notes returns at most limit notes, 50 by default", async () => {
-    for (let i = 0; i < 52; i++) await callTool("ping_add_note", { text: `nota ${i}` });
-    expect(((await callTool("ping_list_notes")).data as Note[]).length).toBe(50);
-    expect(((await callTool("ping_list_notes", { limit: 3 })).data as Note[]).length).toBe(3);
+  it("MCP-07 guita_list_notes returns at most limit notes, 50 by default", async () => {
+    for (let i = 0; i < 52; i++) await callTool("guita_add_note", { text: `nota ${i}` });
+    expect(((await callTool("guita_list_notes")).data as Note[]).length).toBe(50);
+    expect(((await callTool("guita_list_notes", { limit: 3 })).data as Note[]).length).toBe(3);
   });
 
-  it("MCP-08 ping_add_note creates a note with trimmed text and version 1", async () => {
+  it("MCP-08 guita_add_note creates a note with trimmed text and version 1", async () => {
     const id = crypto.randomUUID();
-    const { result, data } = await callTool("ping_add_note", { id, text: "  hola mcp  " });
+    const { result, data } = await callTool("guita_add_note", { id, text: "  hola mcp  " });
     expect(result.isError).toBeFalsy();
     expect(data).toMatchObject({ id, text: "hola mcp", version: 1, deletedAt: null });
   });
 
-  it("MCP-08 ping_add_note without id generates a UUID", async () => {
-    const { data } = await callTool("ping_add_note", { text: "sin id" });
+  it("MCP-08 guita_add_note without id generates a UUID", async () => {
+    const { data } = await callTool("guita_add_note", { text: "sin id" });
     expect((data as Note).id).toMatch(/^[0-9a-f-]{36}$/);
   });
 
   it("MCP-08 a repeated creation (same id, same text) returns the existing note and creates nothing", async () => {
     const id = crypto.randomUUID();
-    await callTool("ping_add_note", { id, text: "una vez" });
+    await callTool("guita_add_note", { id, text: "una vez" });
     const before = await count("notes");
-    const again = await callTool("ping_add_note", { id, text: "una vez" });
+    const again = await callTool("guita_add_note", { id, text: "una vez" });
     expect(again.result.isError).toBeFalsy();
     expect(again.data).toMatchObject({ id, text: "una vez", version: 1 });
     expect(await count("notes")).toBe(before);
@@ -126,8 +126,8 @@ describe("tools", () => {
 
   it("MCP-08 / MCP-09 the same id with a different text is refused as a tool error", async () => {
     const id = crypto.randomUUID();
-    await callTool("ping_add_note", { id, text: "original" });
-    const { result, text } = await callTool("ping_add_note", { id, text: "otra cosa" });
+    await callTool("guita_add_note", { id, text: "original" });
+    const { result, text } = await callTool("guita_add_note", { id, text: "otra cosa" });
     expect(result.isError).toBe(true);
     expect(text).toMatch(/ya existe/i);
   });
@@ -138,10 +138,10 @@ describe("tools", () => {
     ["text empty after trimming", { text: "   " }, /texto/i],
     ["text too long", { text: "x".repeat(2001) }, /2000/],
     ["id not a UUID", { id: "abc", text: "hola" }, /UUID/],
-  ])("MCP-09 ping_add_note with %s returns isError with a Spanish message and writes nothing", async (_c, args, msg) => {
+  ])("MCP-09 guita_add_note with %s returns isError with a Spanish message and writes nothing", async (_c, args, msg) => {
     const notes = await count("notes");
     const audit = await count("audit_log");
-    const res = await callTool("ping_add_note", args);
+    const res = await callTool("guita_add_note", args);
     expect(res.res.status).toBe(200);
     expect(res.error).toBeUndefined();
     expect(res.result.isError).toBe(true);
@@ -156,8 +156,8 @@ describe("tools", () => {
     ["201", 201],
     ["not an integer", 2.5],
     ["a string", "10"],
-  ])("MCP-09 ping_list_notes with limit %s returns isError with a Spanish message", async (_c, limit) => {
-    const res = await callTool("ping_list_notes", { limit });
+  ])("MCP-09 guita_list_notes with limit %s returns isError with a Spanish message", async (_c, limit) => {
+    const res = await callTool("guita_list_notes", { limit });
     expect(res.error).toBeUndefined();
     expect(res.result.isError).toBe(true);
     expect(res.text).toMatch(/limit.*entre 1 y 200/i);
@@ -165,7 +165,7 @@ describe("tools", () => {
 
   it("MCP-10 calling an unknown tool returns a JSON-RPC error and writes nothing", async () => {
     const audit = await count("audit_log");
-    const res = await callTool("ping_delete_note", { id: crypto.randomUUID() });
+    const res = await callTool("guita_delete_note", { id: crypto.randomUUID() });
     expect(res.error).toBeDefined();
     expect(res.result).toBeUndefined();
     expect(await count("audit_log")).toBe(audit);
@@ -173,9 +173,9 @@ describe("tools", () => {
 });
 
 describe("audit", () => {
-  it("MCP-11 a note created through ping_add_note adds one audit row with actor mcp", async () => {
+  it("MCP-11 a note created through guita_add_note adds one audit row with actor mcp", async () => {
     const id = crypto.randomUUID();
-    await callTool("ping_add_note", { id, text: "auditada" });
+    await callTool("guita_add_note", { id, text: "auditada" });
     const rows = await auditRows(id);
     expect(rows).toHaveLength(1);
     const row = rows[0]!;
@@ -185,9 +185,9 @@ describe("audit", () => {
 
   it("MCP-11 a repeated or refused creation adds no audit row", async () => {
     const id = crypto.randomUUID();
-    await callTool("ping_add_note", { id, text: "una" });
-    await callTool("ping_add_note", { id, text: "una" });
-    await callTool("ping_add_note", { id, text: "distinta" });
+    await callTool("guita_add_note", { id, text: "una" });
+    await callTool("guita_add_note", { id, text: "una" });
+    await callTool("guita_add_note", { id, text: "distinta" });
     expect(await auditRows(id)).toHaveLength(1);
   });
 });

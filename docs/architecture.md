@@ -1,12 +1,12 @@
 # Architecture
 
-How `ping` is built. The decisions behind each part are the ADRs linked here (index:
+How `guita` is built. The decisions behind each part are the ADRs linked here (index:
 [`decisions/README.md`](decisions/README.md)); what the system does is in [`specs/`](specs/).
 
 ## Components
 
 ```
-browser / Android PWA ──▶ Cloudflare Access (only Joaquin) ──▶ Worker "ping" ──▶ D1 "ping"
+browser / Android PWA ──▶ Cloudflare Access (only Joaquin) ──▶ Worker "guita" ──▶ D1 "guita"
 Claude (connector)    ──▶ Access Managed OAuth            ──┤   ├─ web/    static PWA (no Worker code runs)
                                                             │   ├─ /api/*  JSON API, re-checks the Access JWT
                                                             │   └─ /mcp    MCP connector, same JWT check
@@ -27,9 +27,10 @@ Cloudflare Workers (Free plan) + D1, TypeScript (strict), Hono, `jose` for JWT v
 TypeScript SDK; PWA in plain HTML/CSS/JS with no build step (ADR-0003). Code, API, database and docs in English;
 UI text in Spanish (ADR-0010).
 
-## Repo template
-`ping` is the template every system is created from; `src/core/` is copied into each system, not shared as a
-package (ADR-0002). Each system has its own repo, Worker, D1 database and Access application.
+## Template
+Created from `ping`; `src/core/` was copied from it, not shared as a package (ADR-0002). `guita` has its own repo,
+Worker, D1 database and Access application. The notes example (`src/notes.ts` and its tools) goes when the expenses
+replace it.
 
 ## Build, test and deploy
 - **CI** (GitHub Actions, every push to any branch, no secrets): typecheck and Vitest inside the Workers runtime

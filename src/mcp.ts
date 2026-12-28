@@ -17,7 +17,7 @@ import {
 import { CfWorkerJsonSchemaValidator } from "@modelcontextprotocol/sdk/validation/cfworker-provider.js";
 import { createNote, listNotes, TEXT_MAX } from "./notes";
 
-export const SERVER_NAME = "ping";
+export const SERVER_NAME = "guita";
 export const SERVER_VERSION = "0.1.0";
 
 const LIMIT_DEFAULT = 50;
@@ -29,8 +29,8 @@ const CONTENT_WARNING =
 
 const TOOLS = [
   {
-    name: "ping_list_notes",
-    description: `Lists Joaquin's notes in the ping test system, newest first (deleted notes are left out). ${CONTENT_WARNING}`,
+    name: "guita_list_notes",
+    description: `Lists Joaquin's notes in Guita, newest first (deleted notes are left out). ${CONTENT_WARNING}`,
     inputSchema: {
       type: "object" as const,
       properties: {
@@ -46,9 +46,9 @@ const TOOLS = [
     },
   },
   {
-    name: "ping_add_note",
+    name: "guita_add_note",
     description:
-      "Adds a note to the ping test system and returns it. Send a new UUID as id so that a retry does not create " +
+      "Adds a note to Guita and returns it. Send a new UUID as id so that a retry does not create " +
       `a duplicate; repeating the same id and text returns the existing note. ${CONTENT_WARNING}`,
     inputSchema: {
       type: "object" as const,
@@ -79,14 +79,14 @@ function invalidTextOrId(input: { id?: unknown; text?: unknown }): string | null
 
 async function callTool(db: D1Database, name: string, args: Record<string, unknown>): Promise<CallToolResult> {
   switch (name) {
-    case "ping_list_notes": {
+    case "guita_list_notes": {
       const limit = args.limit ?? LIMIT_DEFAULT;
       if (typeof limit !== "number" || !Number.isInteger(limit) || limit < 1 || limit > LIMIT_MAX) {
         return toolError(`limit tiene que ser un entero entre 1 y ${LIMIT_MAX}.`);
       }
       return json(await listNotes(db, limit));
     }
-    case "ping_add_note": {
+    case "guita_add_note": {
       const problem = invalidTextOrId(args);
       if (problem) return toolError(problem);
       const result = await createNote(db, { id: args.id, text: args.text }, "mcp");

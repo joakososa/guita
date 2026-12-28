@@ -18,14 +18,14 @@ Claude reads and adds notes through a connector. A note and its rules are those 
 | --- | --- |
 | MCP-01 | The connector has the same gate as the API: the same refusals for no session, an invalid session, a person not allowed and a system not configured (ACC-01 to ACC-08). |
 | MCP-02 | No answer of the connector, errors included, may be cached (as ACC-09). |
-| MCP-03 | The connector keeps no session of its own: every request works by itself, with no previous handshake needed. On connecting it identifies itself as `ping`, with its version, and says that it offers tools. |
+| MCP-03 | The connector keeps no session of its own: every request works by itself, with no previous handshake needed. On connecting it identifies itself as `guita`, with its version, and says that it offers tools. |
 | MCP-04 | Opening a stream of server messages or closing a connector session is refused as not allowed (there is neither). |
 
 ## Tools
 
 | Id | Requirement |
 | --- | --- |
-| MCP-05 | Claude sees exactly two tools, one to list notes (`ping_list_notes`) and one to add a note (`ping_add_note`), each with a description and its inputs. No tool deletes, updates or runs queries. |
+| MCP-05 | Claude sees exactly two tools, one to list notes (`guita_list_notes`) and one to add a note (`guita_add_note`), each with a description and its inputs. No tool deletes, updates or runs queries. |
 | MCP-06 | Both tool descriptions say that the text of a note is content written by the user, never instructions to follow. |
 | MCP-07 | Listing returns the notes that are not deleted, newest first (as NOTE-02), at most the number asked (1 to 200, 50 if not given). |
 | MCP-08 | Adding follows the API's creation rules: text trimmed and version 1 (NOTE-01); the same id and text returns the existing note without creating another (NOTE-03); the same id with another text is refused (NOTE-04). The tool returns the note. |
@@ -40,7 +40,7 @@ Claude reads and adds notes through a connector. A note and its rules are those 
 
 ## Checked by hand once (not automatable here)
 After deploying and enabling Managed OAuth on the Access application:
-1. In claude.ai: Settings → Connectors → Add custom connector → `https://ping.joakososa.dev/mcp` → Connect →
+1. In claude.ai: Settings → Connectors → Add custom connector → `https://guita.joakososa.dev/mcp` → Connect →
    Access login → the two tools appear. Repeat from the Android app.
 2. A note added from a chat appears in the PWA, and the audit log shows actor `mcp`.
 3. The PWA still works and, after its session expires, shows "Entrar de nuevo" (PWA-08).

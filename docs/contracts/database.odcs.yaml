@@ -1,23 +1,23 @@
-# Database contract of ping (D1 `ping`), in ODCS (Open Data Contract Standard) v3.2.0: the schema and its rules,
+# Database contract of guita (D1 `guita`), in ODCS (Open Data Contract Standard) v3.2.0: the schema and its rules,
 # no SLAs (ADR-0014). A primary key counts as required. The migrations in `migrations/` create the database; `test/contract-db.test.ts` applies them
 # and checks that the real schema matches this file, and that this file is valid ODCS.
 apiVersion: v3.2.0
 kind: DataContract
-id: ping-d1
-name: ping
+id: guita-d1
+name: guita
 version: 1.0.0
 status: active
 description:
   purpose: Notes of the stage-1 proof system and template, plus the audit log every system inherits.
   usage: >-
-    Written and read only by the ping Worker (HTTP API and MCP connector). Names in English (ADR-0010). Migrations
+    Written and read only by the guita Worker (HTTP API and MCP connector). Names in English (ADR-0010). Migrations
     are append-only: never edit one that has been deployed; add a new one. Migrations run on every deploy
     (ADR-0008).
   limitations: Throwaway data only. No hard deletes (ADR-0006).
 servers:
-  - server: ping
+  - server: guita
     type: custom
-    description: Cloudflare D1 database `ping`, bound to the Worker as `DB`.
+    description: Cloudflare D1 database `guita`, bound to the Worker as `DB`.
 schema:
   - name: notes
     physicalName: notes

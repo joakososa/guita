@@ -315,3 +315,62 @@ describe("What he sees in Mes", () => {
     ]);
   });
 });
+
+describe("Cards and recurring expenses inside the budget", () => {
+  const pay = (categoryId: string | null, amount: number, paid: boolean) => ({ categoryId, pesosCents: pesos(amount), paid });
+  const withPayments = (estimates: ReturnType<typeof plan>[], expenses: ReturnType<typeof spend>[], payments: ReturnType<typeof pay>[]) =>
+    linesOf({ categories: CATEGORIES, estimates, expenses, payments });
+  const pace = (of: ReturnType<typeof line>, today: string) => groupPaceOf(of, { startedOn: "2027-02-01", today, categories: CATEGORIES });
+
+  it("BUD-20, BUD-22 the estimate includes them: what is left has the spent and the committed subtracted", () => {
+    // Given $100.000 in Amigos, with an instalment of $30.000 to pay
+    const all = withPayments([plan("amigos", 100_000)], [spend("amigos", 10_000)], [pay("amigos", 30_000, false)]);
+    // When he looks at it. Then $60.000 are left, and the category says the same
+    expect(line(all, "amigos")).toMatchObject({ spent: pesos(10_000), committed: pesos(30_000), available: pesos(60_000) });
+    expect(line(all, "salidas")).toMatchObject({ spent: pesos(10_000), committed: pesos(30_000), available: pesos(60_000) });
+  });
+
+  it("BUD-22 paying it moves it from committed to spent, and nothing else changes", () => {
+    const before = withPayments([plan("super", 100_000)], [spend("super", 10_000)], [pay("super", 30_000, false)]);
+    const after = withPayments([plan("super", 100_000)], [spend("super", 10_000)], [pay("super", 30_000, true)]);
+    expect(line(after, "super")).toMatchObject({ spent: pesos(40_000), committed: 0, available: line(before, "super").available });
+    expect(pace(line(after, "super"), "2027-02-14")).toEqual(pace(line(before, "super"), "2027-02-14"));
+  });
+
+  it("BUD-22 a committed amount in a category without an estimate is seen", () => {
+    const all = withPayments([], [], [pay("super", 30_000, false), pay(null, 5_000, false)]);
+    expect(line(all, "super")).toMatchObject({ adjusted: null, spent: 0, committed: pesos(30_000), available: null });
+    expect(all.at(-1)).toMatchObject({ categoryId: null, committed: pesos(5_000) });
+  });
+
+  it("BUD-22 'vas rápido' only looks at the rest", () => {
+    // Given $100.000 with $30.000 in an instalment, half way through February. He should have spent $35.000 of the $70.000
+    const at = (amount: number) => pace(line(withPayments([plan("super", 100_000)], [spend("super", amount)], [pay("super", 30_000, false)]), "super"), "2027-02-14");
+    // When he spent $38.000 it is not fast; $40.000 is
+    expect(at(38_000)).toEqual({ expected: pesos(65_000), fast: false });
+    expect(at(40_000)).toEqual({ expected: pesos(65_000), fast: true });
+  });
+
+  it("BUD-22 if what is committed is more than the estimate, any daily expense is fast and none is not", () => {
+    const at = (amount: number) => pace(line(withPayments([plan("super", 20_000)], [spend("super", amount)], [pay("super", 30_000, false)]), "super"), "2027-02-14").fast;
+    expect([at(0), at(100)]).toEqual([false, true]);
+  });
+
+  it("BUD-21 it suggests what is committed if it is more", () => {
+    // Given that in January he spent $20.000 in Ropa. When an instalment of $30.000 is due in February. Then it suggests $30.000
+    const january = line(lines([], [spend("super", 20_000)]), "super");
+    expect(suggestionOf(january, pesos(30_000))).toBe(pesos(30_000));
+    expect(suggestionOf(january, pesos(10_000))).toBe(pesos(20_000));
+    expect(suggestionOf(line(lines([], []), "super"), pesos(30_000))).toBe(pesos(30_000));
+    expect(suggestionOf(line(lines([], []), "super"), 0)).toBeNull();
+  });
+
+  it("BUD-20 the cards the app calculates are not subtracted apart", () => {
+    // Given $1.000.000 and Salidas at $100.000, with $30.000 of them on a card
+    const all = withPayments([plan("amigos", 100_000)], [], [pay("amigos", 30_000, false)]);
+    const money = { salaryCents: pesos(1_000_000), incomes: [], savingsCents: 0 };
+    // When it is shared out. Then $900.000 are left; with the amount by hand it would be subtracted
+    expect(leftToShare({ ...money, cardsCents: null }, all)).toBe(pesos(900_000));
+    expect(leftToShare({ ...money, cardsCents: pesos(30_000) }, all)).toBe(pesos(870_000));
+  });
+});

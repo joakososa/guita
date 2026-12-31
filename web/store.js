@@ -2,6 +2,7 @@
 // `data`; only this file changes it.
 
 import { missingOf, pesosOf } from "./rules/expense.js";
+import { plusExpenses } from "./rules/month.js";
 import { api, read } from "./lib/api.js";
 import { monthsBetween, today } from "./lib/format.js";
 
@@ -71,15 +72,18 @@ export const context = () => ({
   dollar: data.dollar.rate,
 });
 
-/** The ones on the phone first, with `unsent`, as if they were already saved. */
-function all(saved) {
-  const waiting = outbox
+/** The ones on the phone, with `unsent`, as if they were already saved. */
+const waiting = () =>
+  outbox
     .map((item) => ({ ...item, ...item.then }))
     .filter((item) => !item.discarded)
     .map((item) => ({ ...item, pesosCents: pesosOf(item), version: 0, discardedAt: null, unsent: true }))
     .reverse();
+
+/** Those first, and then the saved ones. */
+function all(saved) {
   const ids = new Set(outbox.map(({ id }) => id));
-  return [...waiting, ...saved.filter(({ id }) => !ids.has(id))];
+  return [...waiting(), ...saved.filter(({ id }) => !ids.has(id))];
 }
 
 const isComplete = (expense) => missingOf(expense).length === 0;
@@ -121,6 +125,22 @@ async function bringMonth(budgets) {
   const months = monthsBetween(open?.startedOn ?? today(), today());
   const [budget, expenses] = await Promise.all([open ? read(`/api/budgets/${open.id}`) : null, expensesOf(months)]);
   Object.assign(data, { budgets, budget, months, expenses: expenses.sort(newestFirst) });
+}
+
+/** The open month, with what was not sent yet already counted (BUD-06, LOAD-07); null if there is none. */
+export function openBudget() {
+  return withExpenses(waiting());
+}
+function withExpenses(expenses) {
+  const { budget, categories } = data;
+  const mine = budget ? expenses.filter(({ date, discardedAt }) => date >= budget.startedOn && !discardedAt) : [];
+  return mine.length ? { ...budget, lines: plusExpenses(budget.lines, mine, categories) } : budget;
+}
+
+/** Its numbers again, after an expense changed. If they do not arrive, they come the next time. */
+async function refreshBudget() {
+  if (data.budget) data.budget = await read(`/api/budgets/${data.budget.id}`).catch(() => data.budget);
+  writeLocal(DATA_KEY, data);
 }
 
 export const readBudgets = () =>
@@ -183,7 +203,7 @@ export const send = () =>
   inTurn(async () => {
     if (await sendWaiting()) {
       learn(await read(`/api/learned${data.learnedUntil ? `?since=${encodeURIComponent(data.learnedUntil)}` : ""}`));
-      writeLocal(DATA_KEY, data);
+      await refreshBudget();
     }
   });
 
@@ -198,6 +218,8 @@ async function sendWaiting() {
       if (status === 409) [status, answer] = [200, answer.current]; // changed on another device: that one counts
     }
     if (status === 200 || status === 201) {
+      // Until the numbers of the server arrive, it is counted here: he may be looking at them.
+      data.budget = withExpenses([answer]);
       keep(answer);
       setOutbox(outbox.filter(({ id }) => id !== item.id));
       sent++;
@@ -259,6 +281,7 @@ export const change = (id, version, body) =>
     const { status, data: answer } = await api("PATCH", `/api/expenses/${id}`, { version: version || 1, ...body });
     if (status === 200) {
       keep(answer);
+      await refreshBudget();
       return { ok: true, current: answer };
     }
     if (status === 409) {

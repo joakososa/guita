@@ -197,6 +197,8 @@ dialog h2 { margin-bottom: 12px; font-size: 1.44rem; }
 :root { --track: light-dark(#e4e6e8, #2b2e31); --over: #e0262e; }
 .between { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
 .between.meta { flex-wrap: wrap; row-gap: 0; }
+.effect { margin: 4px 0 18px; }
+.effect p { margin: 0; }
 .planned { display: block; width: 100%; padding: 14px 0; border: 0; background: none; text-align: left; }
 .planned:disabled { color: inherit; }
 .bar { display: block; position: relative; height: 16px; margin: 7px 0; border-radius: 5px; background: var(--track); }

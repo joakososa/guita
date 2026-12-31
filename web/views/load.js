@@ -3,13 +3,14 @@
 
 import { tree } from "../rules/categories.js";
 import { valuesOf } from "../rules/draft.js";
+import { paceOf } from "../rules/month.js";
 import { readFigures } from "../rules/phrase.js";
 import { capital, dayName, figures, money, today } from "../lib/format.js";
 import { html, put } from "../lib/html.js";
 import * as store from "../store.js";
 import { attempt, closeSheet, hideToast, loadScreen, notice, openSheet, render, show, toast } from "../shell.js";
 import * as downloads from "./downloads.js";
-import { named, orNothing, paidWith, PAYMENTS, row, unsent } from "./pieces.js";
+import { bar, named, orNothing, paidWith, PAYMENTS, row, unsent } from "./pieces.js";
 
 const EXAMPLES = ["14 mil, pollo con papas, amigos", "zapatillas 3 cuotas de 20 mil", "20 dólares, curso online", "Ayer 9500 taxi, efectivo"];
 /** Where the category came from, when he did not say it (PHR-09). */
@@ -85,12 +86,33 @@ function understood() {
       ${fact("payment", "Forma de pago", payment.method === "card" && !payment.cardId ? "¿Con qué tarjeta?" : paidWith(payment), missing.includes("card"))}
       ${payment.method === "card" && fact("installments", "Cuotas", installments === 1 ? "1 pago" : `${installments}${amount ? ` de ${money(Math.round(amount.cents / installments), currency)}` : ""}`)}
     </div>
+    ${!draft.expense && !missing.includes("debt") && effect({ categoryId, pesosCents, payment, date })}
     ${missing.includes("debt") && html`<div class="note"><p>Queda a completar hasta que esté la parte de Deudas. Todavía no suma en el mes.</p></div>`}
     <div class="row">
       <button class="btn primary grow" data-act="save">${missing.length ? "Guardar a completar" : "Guardar"}</button>
       <button class="btn" data-act="cancel">Cancelar</button>
     </div>
     ${draft.expense && html`<button class="btn link discard" data-act="discard">Descartar este gasto</button>`}`;
+}
+
+/** How he goes in that category of the month that is open, with this expense already in (BUD-06). */
+function effect({ categoryId, pesosCents, payment, date }) {
+  const budget = store.openBudget();
+  if (!budget || !categoryId || date < budget.startedOn) return "";
+  const name = named(store.categoryOf(categoryId));
+  if (payment.method === "card") return html`<div id="effect" class="effect"><b>${name}</b><p class="meta">Con tarjeta, no cuenta todavía en el presupuesto.</p></div>`;
+  const line = budget.lines.flatMap((group) => (group.inside.length ? group.inside : [group])).find((one) => one.categoryId === categoryId);
+  const plan = line?.adjusted ?? null;
+  const spent = (line?.spent ?? 0) + (pesosCents ?? 0);
+  const said = `${pesosCents === null ? "Vas" : "Con esto vas"} ${money(spent)}`;
+  if (plan === null) return html`<div id="effect" class="effect"><b>${name}</b><p class="meta">No estimaste nada este mes. ${said}.</p></div>`;
+  const { expected, fast } = paceOf({ cents: plan, spent, startedOn: budget.startedOn, today: today(), paced: store.categoryOf(categoryId).paced });
+  const left = plan - spent;
+  return html`<div id="effect" class="effect">
+    <div class="between"><b>${name}</b>${left < 0 ? html`<b class="pill bad num">Te pasás por ${money(-left)}</b>` : html`<span class="num">Quedan <b>${money(left)}</b></span>`}</div>
+    ${bar({ color: store.categoryOf(categoryId).color, spent, plan, at: expected })}
+    <p class="meta">${said} de ${money(plan)}.${expected !== null && ` Para hoy deberías ir por ${money(Math.round(expected / 100) * 100)}.`}${fast && left >= 0 && html` <b class="pill warn">Vas rápido.</b>`}</p>
+  </div>`;
 }
 
 /** Which rate, from which bank and which day (USD-02), and whether it is not today's (USD-03). */

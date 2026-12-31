@@ -4,7 +4,7 @@ import { biggest, daysLeft, deviationsOf, nameMonth } from "../rules/month.js";
 import { capital, money, monthName, today } from "../lib/format.js";
 import { html } from "../lib/html.js";
 import { loadScreen, render, show } from "../shell.js";
-import { categoryOf, data, draftMonth, expensesBetween, openMonth, readBudgets, readPast, startedMonths } from "../store.js";
+import { categoryOf, data, draftMonth, expensesBetween, openBudget, openMonth, readBudgets, readPast, startedMonths } from "../store.js";
 import * as build from "./build.js";
 import * as category from "./category.js";
 import * as income from "./income.js";
@@ -33,7 +33,7 @@ export async function load() {
 }
 
 /** The month on the screen, or null if the phone does not have it. */
-export const shown = () => (!chosen ? data.budget : answer?.budget.id === chosen ? answer.budget : null);
+export const shown = () => (!chosen ? openBudget() : answer?.budget.id === chosen ? answer.budget : null);
 /** Its expenses, from newest to oldest; null if the phone does not have them. */
 export const expenses = () => expensesBetween({ from: shown().startedOn, to: shown().endsOn }, chosen && answer.expenses);
 

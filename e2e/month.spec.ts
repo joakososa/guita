@@ -428,3 +428,61 @@ test("VIEW-08, BUD-09 Días shows his months, and calendar ones before the first
   await expect(page.locator("#days")).toContainText("Pan");
   await expect(page.locator(".axis")).toContainText(short(ago(41)));
 });
+
+test("BUD-06 before saving an expense he sees how he goes in its sub-category", async ({ page, request }) => {
+  // Given $21.000 spent of $60.000 in Citas, in the 10th day
+  await givenMonth(request, 9, [[ids.dates, 60_000], [ids.friends, 40_000]]);
+  await spend(request, ids.dates, 21_000, 3);
+  await open(page);
+  // When he writes another one
+  await page.locator("#phrase").fill("14 mil, cena, citas");
+  // Then it says how it would be with this one
+  const effect = page.locator("#effect");
+  for (const text of ["Citas", "Con esto vas $35.000 de $60.000", "Quedan $25.000", "Para hoy deberías ir por", "Vas rápido"]) await expect(effect).toContainText(text);
+  await expect(effect.locator(".bar u")).toBeVisible();
+  // And if it does not fit, by how much
+  await page.locator("#phrase").fill("50 mil, cena, citas");
+  await expect(effect).toContainText("Te pasás por $11.000");
+  // And without an estimate it says so
+  await page.locator("#phrase").fill("5 mil, verdura, súper");
+  await expect(effect).toContainText("No estimaste nada este mes. Con esto vas $5.000.");
+});
+
+test("BUD-06, BUD-17 what goes with a card or in another month does not use this budget", async ({ page, request }) => {
+  // Given a month
+  await givenMonth(request, 3, [[ids.dates, 60_000]]);
+  await open(page);
+  // When it is with a card, it says that it does not count yet
+  await page.locator("#phrase").fill("14 mil, cena, citas, con tarjeta");
+  await expect(page.locator("#effect")).toContainText("Con tarjeta, no cuenta todavía");
+  await expect(page.locator("#effect .bar")).toHaveCount(0);
+  // And when it is from before he was paid, there is nothing to say
+  await page.locator("#phrase").fill("14 mil, cena, citas");
+  await expect(page.locator("#effect .bar")).toHaveCount(1);
+  await page.locator(".fact", { hasText: "Fecha" }).click();
+  await page.locator("#sheet input").fill(ago(5));
+  await page.getByRole("button", { name: "Listo" }).click();
+  await expect(page.locator("#effect")).toHaveCount(0);
+});
+
+test("BUD-06, LOAD-07 what was not sent yet also counts, in the bar and in Mes", async ({ page, request, context }) => {
+  // Given a month on the phone, without connection
+  await givenMonth(request, 9, [[ids.dates, 60_000]]);
+  await open(page);
+  await context.setOffline(true);
+  // When he loads one and writes another
+  await page.locator("#phrase").fill("14 mil, cena, citas");
+  await page.getByRole("button", { name: "Guardar", exact: true }).click();
+  await page.locator("#phrase").fill("6 mil, cine, citas");
+  // Then the second one knows about the first
+  await expect(page.locator("#effect")).toContainText("Con esto vas $20.000 de $60.000");
+  await goToMonth(page);
+  await expect(group(page, "Salidas")).toContainText("$14.000 de $60.000");
+  // And when it is sent, it is not counted twice
+  await context.setOffline(false);
+  await page.evaluate(() => window.dispatchEvent(new Event("online")));
+  await expect.poll(async () => (await (await request.get(`/api/expenses?month=${ago(0).slice(0, 7)}`)).json()).length).toBe(1);
+  await page.getByRole("button", { name: "Cargar", exact: true }).click();
+  await page.locator("#phrase").fill("6 mil, cine, citas");
+  await expect(page.locator("#effect")).toContainText("Con esto vas $20.000 de $60.000");
+});

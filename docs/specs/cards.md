@@ -11,4 +11,4 @@ names stay only in the app, never in the repo.
 | --- | --- |
 | CARD-01 | In **Más** he has the list of his cards. He can add one, change its name or archive it: an archived card is no longer recognised nor offered when loading, and its expenses keep it. |
 
-Closing date, due date and whose card it is arrive with delivery 3.
+Its closing day, its due day and whose card it is: CRED-02 and CRED-12, in [`credit.md`](credit.md).

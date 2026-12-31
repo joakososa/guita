@@ -86,6 +86,10 @@ Commits in a PR follow that order (tests commit, then implementation commit) whe
   short description, e.g. "`NOTE-07` (an update based on an old version is refused)" or "ADR-0005 (Optimistic
   concurrency with an integer `version`)". Later mentions: the ID alone.
 - The PR's "Tests / verificación" table comes from `docs/tests/`.
+- **Screenshots go in the PR** (Joaquin, 2026-12-31), not in the chat: a PR that adds or changes a screen shows it in
+  "Evidencia", with invented data. The image is committed in `docs/screenshots/<screen>.png` and the description links
+  it by commit (`https://raw.githubusercontent.com/joakososa/guita/<commit>/docs/screenshots/<screen>.png`), so an old
+  PR keeps showing what it showed when the file changes.
 - **PR description** (in Spanish):
 ```
 ## Qué agrega
@@ -96,8 +100,9 @@ Commits in a PR follow that order (tests commit, then implementation commit) whe
 | --- | --- | --- |
 | test/x.test.ts | NOTE-07 refuses a stale version… | <what it proves, in plain words> |
 
-## Evidencia (opcional)
-<for requirements without an automated test: what is shown and which requirement it covers>
+## Evidencia (opcional; required if a screen changes)
+<screenshots of the screens it changes; for requirements without an automated test, what is shown and which
+requirement it covers>
 
 ## En qué enfocarse
 <where review attention matters most: risky logic, security, decisions taken while coding>

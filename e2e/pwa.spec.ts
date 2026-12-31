@@ -1,19 +1,12 @@
 // Spec: docs/specs/pwa.md (PWA-*). Runs against the TEST-ONLY server (e2e/worker.ts).
 
 import { expect, test, type Page } from "@playwright/test";
+import { comeBack, givenLists, load, open, say, sent, today, unique, updated } from "./screen";
 
-const unique = (label: string) => `${label} ${Math.random().toString(36).slice(2, 8)}`;
-const note = (page: Page, text: string) => page.locator(".note", { hasText: text });
+test.beforeEach(({ request }) => givenLists(request));
 
-async function addNote(page: Page, text: string) {
-  await page.getByLabel("Nueva nota").fill(text);
-  await page.getByRole("button", { name: "Anotar" }).click();
-}
-
-async function open(page: Page) {
-  await page.goto("/");
-  await expect(page.locator("#who")).toHaveText("joaquin@example.com");
-}
+const now = () => new Date();
+const argentinaToday = () => now().toLocaleDateString("sv-SE", { timeZone: "America/Argentina/Buenos_Aires" });
 
 test("PWA-01 has what Chrome needs to offer installing it", async ({ page, request }) => {
   await open(page);
@@ -27,105 +20,107 @@ test("PWA-01 has what Chrome needs to offer installing it", async ({ page, reque
   await expect.poll(() => page.evaluate(async () => !!(await navigator.serviceWorker.getRegistration()))).toBe(true);
 });
 
-test("PWA-02 shows the last known notes at once, then refreshes", async ({ page }) => {
-  const text = unique("guardada");
+test("PWA-02 shows what it last knew at once, then refreshes", async ({ page }) => {
+  const what = unique("Guardado");
   await open(page);
-  await addNote(page, text);
-  await expect(note(page, text)).not.toHaveClass(/pending/);
+  await load(page, `14 mil ${what}, amigos`);
+  await sent(today(page, what));
 
-  // Slow down the server's list: the saved copy must show before it answers.
+  // Hold the server back: the saved copy must show before it answers.
   let release!: () => void;
   const gate = new Promise<void>((r) => (release = r));
-  await page.route("**/api/notes", async (route) => {
+  await page.route("**/api/**", async (route) => {
     await gate;
     await route.continue();
   });
   await page.reload();
-  await expect(note(page, text)).toBeVisible();
+  await expect(today(page, what)).toBeVisible();
   release();
-  await expect(page.locator("#who")).toHaveText("joaquin@example.com");
+  await updated(page);
 });
 
 test("PWA-03 refreshes when the app comes back to the front", async ({ page, request }) => {
   await open(page);
-  const text = unique("desde otro lado");
-  expect((await request.post("/api/notes", { data: { text } })).status()).toBe(201);
-  await expect(note(page, text)).toHaveCount(0);
-  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
-  await expect(note(page, text)).toBeVisible();
+  const what = unique("Desde otro lado");
+  const { id } = (await (await request.get("/api/categories")).json()).find((one: { name: string }) => one.name === "Amigos");
+  const data = { phrase: what, detail: what, amount: { cents: 100_000, currency: "ARS" }, categoryId: id, date: argentinaToday(), loadedAt: now().toISOString() };
+  expect((await request.post("/api/expenses", { data })).status()).toBe(201);
+  await expect(today(page, what)).toHaveCount(0);
+  await comeBack(page);
+  await expect(today(page, what)).toBeVisible();
 });
 
-test("PWA-04 shows a new note at once, pending until the server confirms", async ({ page }) => {
+test("PWA-04 shows a new expense at once, marked until the server confirms", async ({ page }) => {
   await open(page);
   let release!: () => void;
   const gate = new Promise<void>((r) => (release = r));
-  await page.route("**/api/notes", async (route) => {
+  await page.route("**/api/expenses", async (route) => {
     if (route.request().method() === "POST") await gate;
     await route.continue();
   });
-  const text = unique("nueva");
-  await addNote(page, text);
-  await expect(note(page, text)).toContainText("Pendiente de envío");
+  const what = unique("Nuevo");
+  await load(page, `14 mil ${what}, amigos`);
+  await expect(today(page, what)).toContainText("sin enviar");
   release();
-  await expect(note(page, text)).not.toContainText("Pendiente de envío");
+  await sent(today(page, what));
 });
 
-test("PWA-05 keeps notes written offline and sends them when back online", async ({ page, context, request }) => {
+test("PWA-05, LOAD-07 keeps expenses loaded offline and sends them when back online", async ({ page, context, request }) => {
   await open(page);
   await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
-  const text = unique("sin señal");
+  const what = unique("Sin conexión");
 
   await context.setOffline(true);
-  await addNote(page, text);
-  await expect(note(page, text)).toContainText("Pendiente de envío");
+  await load(page, `14 mil ${what}, amigos`);
+  await expect(today(page, what)).toContainText("sin enviar");
   await expect(page.locator("#notice")).toContainText("Sin conexión");
 
   await page.reload(); // still offline: the service worker serves the app
-  await expect(note(page, text)).toContainText("Pendiente de envío");
+  await expect(today(page, what)).toContainText("sin enviar");
 
   await context.setOffline(false);
   await page.evaluate(() => window.dispatchEvent(new Event("online")));
-  await expect(note(page, text)).not.toContainText("Pendiente de envío");
-  const onServer = await (await request.get("/api/notes")).json();
-  expect(onServer.map((n: { text: string }) => n.text)).toContain(text);
+  await sent(today(page, what));
+  expect(await (await request.get("/api/expenses.csv")).text()).toContain(what);
 });
 
-test("PWA-06 refuses to overwrite a note changed elsewhere and shows the current one", async ({ browser }) => {
+test("PWA-06, MOV-04 refuses to overwrite an expense changed elsewhere and shows the current one", async ({ browser }) => {
   const a = await (await browser.newContext()).newPage();
   const b = await (await browser.newContext()).newPage();
-  const text = unique("original");
+  const what = unique("Original");
   await open(a);
-  await addNote(a, text);
-  await expect(note(a, text)).not.toHaveClass(/pending/);
+  await load(a, `14 mil ${what}, amigos`);
+  await sent(today(a, what));
   await open(b);
 
-  // A edits first.
-  await note(a, text).getByRole("button", { name: "Editar" }).click();
-  await a.getByLabel("Editar nota").fill(`${text} (A)`);
-  await a.getByRole("button", { name: "Guardar" }).click();
-  await expect(note(a, `${text} (A)`)).toBeVisible();
+  const rename = async (page: Page, text: string) => {
+    await page.locator(".fact", { hasText: "Detalle" }).click();
+    await page.getByLabel("Detalle", { exact: true }).fill(text);
+    await page.getByRole("button", { name: "Listo" }).click();
+    await page.getByRole("button", { name: "Guardar", exact: true }).click();
+  };
+  await today(b, what).click(); // B opens it first
+  await today(a, what).click();
+  await rename(a, `${what} (A)`);
+  await expect(today(a, `${what} (A)`)).toBeVisible();
 
-  // B still has version 1 and tries to edit.
-  await note(b, text).getByRole("button", { name: "Editar" }).click();
-  await b.getByLabel("Editar nota").fill(`${text} (B)`);
-  await b.getByRole("button", { name: "Guardar" }).click();
-  await expect(b.locator("#notice")).toContainText("cambió mientras la tenías abierta");
-  await expect(note(b, `${text} (A)`)).toBeVisible();
-  await expect(note(b, `${text} (B)`)).toHaveCount(0);
+  await rename(b, `${what} (B)`);
+  await expect(b.locator("#notice")).toContainText("cambió en otro lado");
+  await expect(b.locator(".fact", { hasText: "Detalle" })).toContainText(`${what} (A)`);
 });
 
-test("PWA-07 deleting needs two taps", async ({ page }) => {
-  const text = unique("para borrar");
+test("PWA-07 discarding needs two taps, with no browser dialogs", async ({ page }) => {
+  const what = unique("Repetida");
+  let dialogs = 0;
+  page.on("dialog", () => dialogs++);
   await open(page);
-  await addNote(page, text);
-  await expect(note(page, text)).not.toHaveClass(/pending/);
-
-  const del = note(page, text).getByRole("button", { name: "Borrar" });
-  await del.click();
-  await expect(note(page, text).getByRole("button", { name: "¿Seguro?" })).toBeVisible();
-  await expect(note(page, text)).toBeVisible();
-  await note(page, text).getByRole("button", { name: "¿Seguro?" }).click();
-  await expect(note(page, text)).toHaveCount(0);
+  await load(page, `14 mil ${what}, amigos`);
+  await sent(today(page, what));
+  await expect(today(page, what).getByText("Descartar")).toHaveCount(0);
+  await today(page, what).click();
+  await page.getByRole("button", { name: "Descartar este gasto" }).click();
+  await expect(today(page, what)).toHaveCount(0);
+  expect(dialogs).toBe(0);
 });
 
 test("PWA-08 an expired session offers to log in again", async ({ page }) => {
@@ -134,36 +129,43 @@ test("PWA-08 an expired session offers to log in again", async ({ page }) => {
   await page.route("**/api/**", (route) =>
     route.fulfill({ status: 302, headers: { Location: "https://e2e.cloudflareaccess.com/cdn-cgi/access/login" } }),
   );
-  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  await comeBack(page);
   await expect(page.locator("#notice")).toContainText("Tu sesión venció");
   await expect(page.getByRole("button", { name: "Entrar de nuevo" })).toBeVisible();
 });
 
-test("PWA-09 the service worker never stores API responses", async ({ page }) => {
+test("PWA-09 the app's own copy has every file it uses and no API responses", async ({ page }) => {
+  const used = new Set<string>();
+  page.on("request", (request) => used.add(new URL(request.url()).pathname));
   await open(page);
-  await addNote(page, unique("cache"));
-  await page.reload();
-  await expect(page.locator("#who")).toHaveText("joaquin@example.com");
+  await load(page, `14 mil ${unique("Copia")}, amigos`);
   const cached = await page.evaluate(async () => {
+    await navigator.serviceWorker.ready;
     const urls: string[] = [];
     for (const name of await caches.keys()) {
       for (const req of await (await caches.open(name)).keys()) urls.push(new URL(req.url).pathname);
     }
     return urls;
   });
-  expect(cached.length).toBeGreaterThan(0);
   expect(cached.filter((path) => path.startsWith("/api/"))).toEqual([]);
+  expect(cached).toEqual(expect.arrayContaining([...used].filter((path) => /\.(js|css|woff2)$/.test(path) && path !== "/sw.js")));
 });
 
-test("PWA-10 is in Spanish, fits 360 px and has a dark mode", async ({ browser }) => {
-  const light = await (await browser.newContext({ viewport: { width: 360, height: 740 }, colorScheme: "light" })).newPage();
-  await open(light);
-  expect(await light.locator("html").getAttribute("lang")).toBe("es");
-  await expect(light.getByRole("button", { name: "Anotar" })).toBeVisible();
-  expect(await light.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
-
-  const dark = await (await browser.newContext({ viewport: { width: 360, height: 740 }, colorScheme: "dark" })).newPage();
-  await open(dark);
-  const bg = (p: Page) => p.evaluate(() => getComputedStyle(document.body).backgroundColor);
-  expect(await bg(dark)).not.toBe(await bg(light));
-});
+for (const width of [320, 360]) {
+  test(`PWA-10 is in Spanish, fits ${width} px and has a dark mode`, async ({ browser }) => {
+    const pages: Page[] = [];
+    for (const colorScheme of ["light", "dark"] as const) {
+      const page = await (await browser.newContext({ viewport: { width, height: 740 }, colorScheme })).newPage();
+      await open(page);
+      await say(page, "1.234.567,89 algo con un nombre larguísimo que no entra en una línea en 12 cuotas con tarjeta inventada, amigos");
+      expect(await page.evaluate(() => document.querySelector("#view")!.scrollWidth - document.querySelector("#view")!.clientWidth)).toBe(0);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+      const small = await page.locator("#app button:visible").evaluateAll((buttons) => buttons.filter((one) => one.getBoundingClientRect().height < 44).map((one) => one.textContent));
+      expect(small).toEqual([]);
+      pages.push(page);
+    }
+    expect(await pages[0]!.locator("html").getAttribute("lang")).toBe("es");
+    const background = (page: Page) => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+    expect(await background(pages[1]!)).not.toBe(await background(pages[0]!));
+  });
+}

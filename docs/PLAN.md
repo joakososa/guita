@@ -26,13 +26,15 @@ Goal, not a promise: deliveries 1 and 2 by 2027-01-04, the first payday of the y
 | 5b | API: expenses and what the app learns from them | In review | 4, 5 |
 | 5c | API: totals per day and month, what was learned (see, forget), downloads | In review | 5b |
 | 6 | Dollar rate (Bancor and Ciudad) | In review | 3b |
-| 7 | Screens: visual base, Cargar, Días, Más | To do | 5c |
-| 8 | The notes example goes | To do | 7 |
-| 9 | Workers Builds and secrets, by Joaquin (README, Setup 4 to 6); the app on his phone. **Delivery 1 in use** | To do | 2, 6, 7, 8 |
+| 7 | Screens: visual base and Cargar | In review | 5b, 6 |
+| 7b | Screens: Días and Descartados | To do | 5c, 7 |
+| 7c | Screens: Más (categories, cards, what was learned, downloads) and the categories of the first time | To do | 5c, 7 |
+| 8 | The notes example goes: server, MCP tools, specs; the PWA spec speaks of expenses | To do | 7b, 7c |
+| 9 | Workers Builds and secrets, by Joaquin (README, Setup 4 to 6); the app on his phone. **Delivery 1 in use** | To do | 2, 6, 8 |
 | 10 | Specs and contracts of delivery 2 | To do | 3 |
 | 11 | Month rules: spent, left, suggested, where the spending should be by today | To do | 10 |
 | 12 | Database and API: months, estimates, adjustments | To do | 5b, 10 |
-| 13 | Screens: Mes, building the month, the bar when loading. **Delivery 2 in use** | To do | 7, 11, 12 |
+| 13 | Screens: Mes, building the month, the bar when loading. **Delivery 2 in use** | To do | 7b, 11, 12 |
 | 14 | Specs and contracts of delivery 3 | To do | 10 |
 | 15 | Card rules: the month each payment falls in, installments, dollars | To do | 11, 14 |
 | 16 | Database and API: cards, recurring expenses, payments, statements | To do | 12, 14 |

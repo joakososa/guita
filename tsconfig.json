@@ -21,6 +21,7 @@
   "include": [
     "src",
     "web/rules",
+    "web/lib/format.js",
     "test",
     "vitest.config.ts",
     "worker-configuration.d.ts",

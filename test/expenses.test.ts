@@ -210,9 +210,9 @@ describe("Changing, discarding and restoring", () => {
     const saved = await save();
     const undone = (await change(saved, { discarded: true })).body;
     // When he corrects it and saves
-    const res = await change(undone, { discarded: false, amount: { cents: 1_500_000, currency: "ARS" } });
-    // Then there is one expense, and nothing among the discarded ones
-    expect(res.body).toMatchObject({ id: saved.id, pesosCents: 1_500_000, discardedAt: null });
+    const res = await change(undone, { discarded: false, phrase: "15 mil pollo", amount: { cents: 1_500_000, currency: "ARS" } });
+    // Then there is one expense, with its new phrase, and nothing among the discarded ones
+    expect(res.body).toMatchObject({ id: saved.id, phrase: "15 mil pollo", pesosCents: 1_500_000, discardedAt: null });
     expect(await ids("state=discarded")).toEqual([]);
   });
 

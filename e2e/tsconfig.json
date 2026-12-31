@@ -15,7 +15,8 @@
     ]
   },
   "include": [
-    "pwa.spec.ts",
+    "*.spec.ts",
+    "screen.ts",
     "../playwright.config.ts"
   ]
 }

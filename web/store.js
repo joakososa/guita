@@ -325,6 +325,26 @@ export const saveRules = (changes) =>
     return status === 200;
   });
 
+/**
+ * Marks a payment as made, or corrects or undoes it (CRED-08).
+ * @returns {Promise<{ ok: boolean, current: any }>}
+ */
+export const savePayment = (method, path, body) =>
+  inTurn(async () => {
+    const { status, data: answer } = await api(method, path, body);
+    if (![200, 201, 409].includes(status)) throw new Error(answer?.error ?? `The server could not save: ${status}`);
+    await refreshNumbers();
+    return { ok: status !== 409, current: status === 409 ? answer.current : answer };
+  });
+
+/** The taxes and charges of a statement (CRED-06). */
+export const setCharges = (cardId, month, cents) =>
+  inTurn(async () => {
+    const { status, data: answer } = await api("PUT", `/api/cards/${cardId}/charges/${month}`, { cents });
+    if (status !== 200) throw new Error(answer?.error ?? `The server could not save: ${status}`);
+    await refreshNumbers();
+  });
+
 /** Several categories at once, `{ item, body }` each: first the ones that are not inside another one. */
 export const saveAll = (steps) =>
   inTurn(async () => {

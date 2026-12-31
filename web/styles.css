@@ -20,6 +20,7 @@
   --hero: light-dark(#111315, #1d1f22);
   --strong: light-dark(#111315, #f0f1f2);
   --on-strong: light-dark(#fff, #111315);
+  --good: light-dark(#11633a, #8bd6a9);
   --warn: light-dark(#7d4600, #f3bb62);
   --warn-bg: light-dark(#ffecc7, #3a2b0d);
   --bad: light-dark(#b8141d, #ff9a94);
@@ -62,6 +63,7 @@ b, .b { font-weight: 650; }
 .pill { font-weight: 600; }
 .pill.warn { color: var(--warn); }
 .pill.bad { color: var(--bad); }
+.pill.good { color: var(--good); }
 .cat { display: inline-flex; align-items: center; gap: 9px; }
 .dot { flex: none; width: 12px; height: 12px; border-radius: 4px; background: var(--c); }
 
@@ -237,3 +239,8 @@ label.check, #sheet label.check { display: flex; min-height: 44px; margin: 0 0 6
 /* ---------- cards ---------- */
 .two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: end; }
 li.planned { cursor: default; }
+
+/* ---------- due ---------- */
+.payment { padding: 14px 0; }
+.payment .row { align-items: center; gap: 8px 18px; margin-top: 8px; }
+.payment .meta .pill { white-space: nowrap; }

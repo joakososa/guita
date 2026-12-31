@@ -136,18 +136,20 @@ interface Filter {
   /** From that day on, and up to that one. */
   from?: string;
   to?: string;
+  method?: Row["payment_method"];
 }
 
 /** From newest to oldest. Without a filter, all the ones that count. */
-export async function listExpenses({ db, userId }: Session, { month, state, from, to }: Filter): Promise<Expense[]> {
+export async function listExpenses({ db, userId }: Session, { month, state, from, to, method }: Filter): Promise<Expense[]> {
   const conditions = ["user_id = ?", state === "discarded" ? "discarded_at IS NOT NULL" : "discarded_at IS NULL"];
   if (state === "to_complete") conditions.push(TO_COMPLETE);
   const [first, last] = month ? [`${month}-01`, `${month}-31`] : [from, to];
   if (first) conditions.push("spent_on >= ?");
   if (last) conditions.push("spent_on <= ?");
+  if (method) conditions.push("payment_method = ?");
   const { results } = await db
     .prepare(`SELECT * FROM expenses WHERE ${conditions.join(" AND ")} ORDER BY spent_on DESC, loaded_at DESC, id`)
-    .bind(userId, ...[first, last].filter((day) => day !== undefined))
+    .bind(userId, ...[first, last, method].filter((value) => value !== undefined))
     .all<Row>();
   return results.map(fromRow);
 }

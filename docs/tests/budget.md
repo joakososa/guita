@@ -41,6 +41,9 @@ What is saved (`test/budgets.test.ts`; BUD-16, BUD-18 and BUD-19 in `test/income
 | BUD-18 (another income) | BUD-18 it raises what is left to share out… · BUD-01, BUD-18 the salary of the month stays apart… · BUD-03, BUD-18 with another income, a draft… | |
 | | BUD-18 it can be corrected, taken out and put back · BUD-18 sending it again… · BUD-18 a month that ended… · BUD-18 an income with … is refused | |
 | BUD-19 (what was left of the month) | BUD-19 the new month says how much was left… · BUD-19 the first month has nothing before it | It is never added by itself, and only once if he adds it |
+| BUD-20, BUD-21, BUD-22 (the cards inside) | BUD-20, BUD-21, BUD-22 February has the statement and the rent inside… (`test/payments.test.ts`, like the two below) | It suggests at least what is committed, subtracts it once, and paying it moves it to what was spent |
+| BUD-13, BUD-20, BUD-23 (the months that had already started) | BUD-23 a month with the cards by hand stays as it is… · BUD-13, BUD-20 with the cards inside there is no amount by hand… | Nothing is counted twice, and a month does not change from one way to the other |
+| BUD-24 (what he had paid before "Cobré") | BUD-24 what he says he had paid stays in the month that ends | It changes what was left of that month. The question comes with the screens |
 | ADR-0005, ADR-0006, ADR-0019 | The three of "Safety" · ADR-0005 the change … is refused | Old versions, the record of changes, and somebody else's month; also with the incomes |
 
 On the screen (`e2e/month.spec.ts`, each test with somebody new, so that nobody has months from another test):

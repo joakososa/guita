@@ -38,7 +38,8 @@ export async function currentDollar(db: D1Database, fetch: Fetch): Promise<{ rat
   return { rate: await savedRate(db), outdated: false };
 }
 
-async function savedRate(db: D1Database): Promise<Rate | null> {
+/** The last one the app knows, without asking for it. */
+export async function savedRate(db: D1Database): Promise<Rate | null> {
   return db
     .prepare("SELECT rate_cents AS cents, bank AS source, rate_day AS day FROM dollar_rates ORDER BY rate_day DESC, rate_cents LIMIT 1")
     .first<Rate>();

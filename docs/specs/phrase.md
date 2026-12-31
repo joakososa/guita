@@ -1,6 +1,6 @@
 # Spec: Understanding the phrase (`PHR`)
 
-- Status: Approved by Joaquin (2026-12-28; PHR-13 on 2026-12-31), delivery 1
+- Status: Approved by Joaquin (2026-12-28; PHR-09 and PHR-13 on 2026-12-31), delivery 1
 - Decisions: ADR-0016 (Money rules in one module shared by the phone and the server), ADR-0021 (What the app learns: one row per phrase and per word)
 - Tests: recorded in `docs/tests/phrase.md` (with the code)
 

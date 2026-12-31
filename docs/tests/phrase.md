@@ -19,6 +19,7 @@ invented phrases. Most of them are tables: each row is a phrase and what has to 
 | PHR-07 (payment method) | PHR-07 *(11)* · a word that is also a card's name does not choose the card by itself | The account by default, cash and each card; "paseo por la ciudad" is not a card |
 | PHR-08 (instalments) | PHR-08 *(5)* · without saying which card, the app asks *(3)* | The number of instalments, and the missing card |
 | PHR-09 (the category) | PHR-09 *(13)* · if nothing matches… · learned words that point to different categories do not decide · a category he no longer has is never proposed | The order: the named one, the learned one, the common words; if not, it asks |
+| | PHR-09, CAT-07, CAT-09 sub-categories and key words *(14)* · CAT-09 with key words of two categories, the app asks | The new order: named, whole phrase learned, key word, loose word learned, common word. "Pizza, salidas, amigos" is Amigos |
 | PHR-10 (the detail) | PHR-10 *(8)* · with only an amount, the detail is missing | The detail comes out clean |
 | PHR-11 (while he types) | PHR-11 any half-written phrase can be read | A phrase cut at each letter, and odd texts, never fail |
 | | PHR-11 reading is immediate even with everything he could learn in ten years | 200 phrases against 90,000 learned rows in less than 2 seconds in total |

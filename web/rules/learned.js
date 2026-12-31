@@ -33,15 +33,25 @@ export function wordsOf(detail) {
 }
 
 /**
- * The category learned for a detail: first the whole detail, then its words if they all agree.
+ * The category learned for a whole detail.
  * @param {string} detail
  * @param {Learned} learned
  * @param {(categoryId: string) => boolean} isActive categories he archived are not proposed
  * @returns {string | null}
  */
-export function findLearned(detail, learned, isActive) {
-  const whole = lookUp(learned.phrases, normalize(detail));
-  if (whole && isActive(whole)) return whole;
+export function findPhrase(detail, learned, isActive) {
+  const id = lookUp(learned.phrases, normalize(detail));
+  return id && isActive(id) ? id : null;
+}
+
+/**
+ * The category learned for its loose words, if they all agree.
+ * @param {string} detail
+ * @param {Learned} learned
+ * @param {(categoryId: string) => boolean} isActive categories he archived are not proposed
+ * @returns {string | null}
+ */
+export function findWords(detail, learned, isActive) {
   const found = new Set(wordsOf(detail).map((word) => lookUp(learned.words, word)).filter((id) => id && isActive(id)));
   const [first] = found;
   return found.size === 1 && first ? first : null;

@@ -3,10 +3,10 @@
 // arguments (ADR-0016), so the phone and the server give the same answer.
 
 import { COMMON_WORDS } from "./common-words.js";
-import { findLearned, normalize } from "./learned.js";
+import { findPhrase, findWords, normalize } from "./learned.js";
 
 /**
- * @typedef {{ id: string, name: string, role?: "debt" | "card_charges" }} Category
+ * @typedef {{ id: string, name: string, role?: "debt" | "card_charges", parentId?: string | null, keywords?: string[] }} Category
  * @typedef {{ id: string, name: string }} Card
  * @typedef {{ method: "account" } | { method: "cash" } | { method: "card", cardId: string | null }} Payment
  * @typedef {{ cents: number, currency: "ARS" | "USD" }} Amount
@@ -23,7 +23,7 @@ import { findLearned, normalize } from "./learned.js";
  * @property {Amount | null} amount negative when somebody gives him money back
  * @property {string} detail
  * @property {string | null} categoryId
- * @property {"named" | "learned" | "common" | null} categoryFrom
+ * @property {"named" | "learned" | "keyword" | "common" | null} categoryFrom
  * @property {string} date YYYY-MM-DD, never after today
  * @property {Payment} payment
  * @property {number} installments
@@ -473,23 +473,37 @@ function takeDebt(tokens) {
  */
 function splitDetailAndCategory(text, tokens, { categories, learned }) {
   let segments = segmentsLeft(tokens);
-  const named = takeNamedCategory(segments, categories);
+  const named = takeNamed(segments, categories);
   segments = named?.segments ?? segments;
   const detail = capitalize(segments.map((segment) => written(text, segment)).join(", "));
   if (named) return { detail, categoryId: named.id, categoryFrom: "named" };
 
-  const known = findLearned(detail, learned, (id) => categories.some((category) => category.id === id));
-  if (known) return { detail, categoryId: known, categoryFrom: "learned" };
+  const isActive = (/** @type {string} */ id) => categories.some((category) => category.id === id);
+  const phrase = findPhrase(detail, learned, isActive);
+  if (phrase) return { detail, categoryId: phrase, categoryFrom: "learned" };
 
   const words = normalize(detail).split(" ");
+  const padded = ` ${words.join(" ")} `;
+  const says = (/** @type {string} */ text) => text !== "" && padded.includes(` ${text} `);
+
+  // His key words (CAT-09). With the ones of two categories, the app asks.
+  const withKeyword = categories.filter(({ keywords }) => keywords?.some((word) => says(normalize(word))));
+  if (withKeyword.length > 1) return { detail, categoryId: null, categoryFrom: null };
+  if (withKeyword[0]) return { detail, categoryId: withKeyword[0].id, categoryFrom: "keyword" };
+
+  const known = findWords(detail, learned, isActive);
+  if (known) return { detail, categoryId: known, categoryFrom: "learned" };
+
   const byName = new Map(categories.map((category) => [normalize(category.name), category.id]));
   for (const word of words) {
+    if (!COMMON_WORDS.has(word)) continue;
+    const his = byName.get(word); // "carnicería" is common, unless he has that one
+    if (his) return { detail, categoryId: his, categoryFrom: "named" };
     const id = byName.get(COMMON_WORDS.get(word) ?? "");
     if (id) return { detail, categoryId: id, categoryFrom: "common" };
   }
   // Named in passing: "cena con amigos". It comes last, so that "pizza en casa" is not Casa.
-  const padded = ` ${words.join(" ")} `;
-  const mentioned = [...byName].find(([name]) => name && padded.includes(` ${name} `));
+  const mentioned = [...byName].find(([name]) => says(name));
   return mentioned ? { detail, categoryId: mentioned[1], categoryFrom: "named" } : { detail, categoryId: null, categoryFrom: null };
 }
 
@@ -523,6 +537,19 @@ const written = (text, segment) =>
     const previous = segment[i - 1];
     return result + (previous && previous.end !== token.start ? " " : "") + text.slice(token.start, token.end);
   }, "");
+
+/**
+ * The category he names or, if he also names one inside it, that one: "pizza, salidas, amigos" (CAT-07).
+ * @param {Token[][]} segments @param {Category[]} categories
+ */
+function takeNamed(segments, categories) {
+  const named = takeNamedCategory(segments, categories);
+  const category = categories.find(({ id }) => id === named?.id);
+  if (!named || !category) return null;
+  const family = categories.filter(({ id, parentId }) => (category.parentId ? id === category.parentId : parentId === category.id));
+  const other = takeNamedCategory(named.segments, family);
+  return other ? { id: category.parentId ? category.id : other.id, segments: other.segments } : named;
+}
 
 /**
  * A category he names: "categoría casa", between commas, or at one end of the phrase.

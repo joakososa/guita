@@ -6,14 +6,19 @@ import { readFigures } from "../rules/phrase.js";
 import { capital, dayName, figures, money, today } from "../lib/format.js";
 import { html, put } from "../lib/html.js";
 import * as store from "../store.js";
-import { closeSheet, handleError, hideToast, notice, openSheet, render, toast } from "../shell.js";
+import { attempt, closeSheet, hideToast, loadScreen, notice, openSheet, render, show, toast } from "../shell.js";
+import { named, orNothing, paidWith, PAYMENTS, row, unsent } from "./pieces.js";
 
 const EXAMPLES = ["14 mil, pollo con papas, amigos", "zapatillas 3 cuotas de 20 mil", "20 dólares, curso online", "Ayer 9500 taxi, efectivo"];
-const PAYMENTS = { account: "Mercado Pago", cash: "Efectivo", card: "Con tarjeta" };
 const BANKS = { bancor: "Bancor", ciudad: "Ciudad" };
 
-/** `expense` is the saved one being changed; `undone`, the one he undid, to save the corrected phrase on it. */
-const empty = () => ({ text: "", changes: {}, expense: null, undone: null });
+export const key = "load";
+
+/**
+ * `expense` is the saved one being changed, and `from` the screen where he touched it; `undone`, the one he undid, to save
+ * the corrected phrase on it.
+ */
+const empty = () => ({ text: "", changes: {}, expense: null, from: null, undone: null });
 let draft = empty();
 
 const values = () => valuesOf(draft, store.context());
@@ -37,24 +42,6 @@ export function view() {
       <h2 class="sec">Hoy</h2>
       <ul class="list" id="today">${orNothing(store.expensesOfToday().map(row), "Todavía no cargaste nada.")}</ul>
     </div>`;
-}
-
-const orNothing = (rows, text) => (rows.length ? rows : html`<li class="item meta">${text}</li>`);
-const dot = (category) => html`<span class="dot" style="--c:${category?.color ?? "#8a8d91"}"></span>`;
-const named = (category) => html`<span class="cat">${dot(category)}<span>${category?.name}</span></span>`;
-const paidWith = ({ method, cardId }) => (method === "card" && store.cardOf(cardId)?.name) || PAYMENTS[method];
-const unsent = (expense) =>
-  expense.unsent && html` · <b class="pill ${expense.error ? "bad" : "warn"}">${expense.error ? "no se pudo enviar" : "sin enviar"}</b>`;
-
-/** A saved expense in a list. */
-export function row(expense) {
-  const category = store.categoryOf(expense.categoryId);
-  const { cents, currency } = expense.amount;
-  return html`<li><button class="item" data-act="change" data-id="${expense.id}">
-    <span><span class="cat">${dot(category)}<span>${expense.detail}</span></span>
-      <span class="meta">${category?.name} · ${paidWith(expense.payment)}${expense.installments > 1 && ` · ${expense.installments} cuotas`}${unsent(expense)}</span></span>
-    <span class="num b right">${money(cents, currency)}${currency === "USD" && html`<span class="meta">${money(expense.pesosCents)}</span>`}</span>
-  </button></li>`;
 }
 
 const MISSING = { amount: "el monto", detail: "el detalle", category: "la categoría", card: "con qué tarjeta", rate: "la cotización", debt: "la entrega de Deudas" };
@@ -121,11 +108,27 @@ export function onInput(target) {
   document.querySelector("#rest").hidden = !isEmpty();
 }
 
+/** Opens a saved expense to complete or change it, and then goes back to `from`. */
+export function open(expense, from = null) {
+  draft = { ...empty(), expense, from };
+  show(self);
+}
+
+/** Leaves the field empty for the next one. */
+function leave() {
+  const { from } = draft;
+  draft = empty();
+  show(from ?? self);
+}
+
 const correct = (changes) => {
   Object.assign(draft.changes, changes);
   closeSheet();
   render({ keepScroll: true });
 };
+
+/** This screen, to show it from here. */
+const self = { key, title, view, onInput, get actions() { return actions; } };
 
 export const actions = {
   example(button) {
@@ -136,15 +139,10 @@ export const actions = {
   category: (button) => correct({ categoryId: button.dataset.id }),
   payment: (button) => correct({ payment: button.dataset.method === "card" ? { method: "card", cardId: button.dataset.id } : { method: button.dataset.method } }),
   edit: (button) => EDITORS[button.dataset.key](values()),
-  cancel() {
-    draft = empty();
-    render();
-  },
+  cancel: leave,
   change(button) {
     const expense = store.findExpense(button.dataset.id);
-    if (!expense) return;
-    draft = { ...empty(), expense };
-    render();
+    if (expense) open(expense);
   },
   save,
   discard,
@@ -225,8 +223,7 @@ async function save() {
 }
 
 function finish(message, onUndo) {
-  draft = empty();
-  render();
+  leave();
   toast(message, onUndo);
 }
 
@@ -247,21 +244,14 @@ async function discard() {
     finish("Descartado", current && (() => attempt(async () => {
       await store.change(id, current.version, { discarded: false });
       render({ keepScroll: true });
+      await loadScreen();
     })));
   });
 }
 
 /** It is not overwritten: he sees how it is now (MOV-04). */
 function changedElsewhere(current) {
-  draft = { ...empty(), expense: current.discardedAt ? null : current };
-  render();
+  if (current.discardedAt) leave();
+  else open(current, draft.from);
   notice(current.discardedAt ? "Ese gasto se descartó en otro lado." : "Este gasto cambió en otro lado mientras lo tenías abierto. Así está ahora.");
-}
-
-async function attempt(task) {
-  try {
-    await task();
-  } catch (error) {
-    handleError(error);
-  }
 }

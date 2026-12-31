@@ -146,3 +146,30 @@ dialog h2 { margin-bottom: 12px; font-size: 1.44rem; }
   dialog[open] { animation: up 0.2s ease-out; }
   @keyframes up { from { transform: translateY(40px); opacity: 0; } }
 }
+
+/* ---------- tabs and corner ---------- */
+.tabs { flex: none; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); padding: 4px 4px calc(4px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); }
+.tabs button { display: grid; justify-items: center; align-content: center; gap: 3px; min-height: 56px; padding: 4px 0; border: 0; background: none; color: var(--muted); font-size: 0.81rem; line-height: 1.2; }
+.tabs span { display: grid; place-items: center; width: 48px; height: 28px; border-radius: 14px; }
+.tabs svg { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.tabs [aria-current] { color: var(--text); font-weight: 700; }
+.tabs [aria-current] span { background: var(--strong); color: var(--on-strong); }
+#corner { display: flex; align-items: center; gap: 8px; }
+.top .btn, .top select { min-height: 44px; color: #fff; background: #ffffff24; border: 1px solid transparent; border-radius: 12px; font: inherit; font-size: 0.94rem; }
+.top select { padding: 6px 8px 6px 12px; }
+.top select option { background: #1d1f22; }
+#toast { bottom: calc(82px + env(safe-area-inset-bottom)); }
+
+/* ---------- days ---------- */
+.hero .meta { color: #ffffffb8; }
+.columns { display: flex; align-items: flex-end; gap: 2px; height: 84px; margin-top: 14px; }
+.columns div { flex: 1; display: flex; flex-direction: column-reverse; gap: 1px; min-height: 3px; border-radius: 2px; overflow: hidden; background: #ffffff2b; }
+.columns .spent { background: none; }
+.columns i { display: block; background: var(--c); }
+.axis { display: flex; justify-content: space-between; margin-top: 5px; }
+.day { display: grid; grid-template-columns: 46px minmax(0, 1fr); gap: 12px; }
+.day > div:first-child { padding-top: 14px; font-size: 1.75rem; font-weight: 800; font-stretch: 90%; line-height: 1; font-variant-numeric: tabular-nums; }
+.day small { display: block; margin-top: 4px; font-size: 0.81rem; font-weight: 450; font-stretch: 100%; line-height: 1.2; color: var(--muted); }
+.total { padding-top: 12px; }
+.total .meta { display: block; }
+.back { margin: 8px 0; }

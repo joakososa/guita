@@ -119,7 +119,7 @@ describe("What he has to pay", () => {
     // Given US$ 10 and US$ 30 in the same statement
     const expenses = [inDollars("musica", "2027-01-10", 10, 1500, "musica"), inDollars("juego", "2027-01-11", 30, 1500)];
     // When he pays the 40 together for $62.000
-    const [paid] = all({ expenses, marks: [{ cardId: "azul", recurringId: null, month: "2027-01", currency: "USD", paidOn: "2027-01-28", cents: pesos(62_000) }] });
+    const [paid] = all({ expenses, marks: [{ cardId: "azul", recurringId: null, month: "2027-01", currency: "USD", paidOn: "2027-01-28", pesosCents: pesos(62_000), id: "marca", version: 1 }] });
     // Then each one takes its part, and the estimate is still known
     expect(paid).toMatchObject({ paidOn: "2027-01-28", pesosCents: pesos(62_000), estimatedCents: pesos(60_000) });
     expect(paid!.lines.map(({ pesosCents }) => pesosCents / 100)).toEqual([15_500, 46_500]);
@@ -128,7 +128,7 @@ describe("What he has to pay", () => {
   it("CRED-15 whatever they cost, no cent is lost", () => {
     const expenses = [1, 2, 7].map((dollars) => inDollars(`uno-${dollars}`, "2027-01-10", dollars, 1500));
     for (const cents of [1, 1_000_001, 1_555_557]) {
-      const [paid] = all({ expenses, marks: [{ cardId: "azul", recurringId: null, month: "2027-01", currency: "USD", paidOn: "2027-01-28", cents }] });
+      const [paid] = all({ expenses, marks: [{ cardId: "azul", recurringId: null, month: "2027-01", currency: "USD", paidOn: "2027-01-28", pesosCents: cents, id: "marca", version: 1 }] });
       expect(paid!.lines.reduce((total, { pesosCents }) => total + pesosCents, 0)).toBe(cents);
     }
   });
@@ -175,7 +175,7 @@ describe("Recurring expenses", () => {
   });
 
   it("CRED-17 the amount he corrects when paying is only of that month", () => {
-    const marks = [{ cardId: null, recurringId: "luz", month: "2027-01", currency: "ARS" as const, paidOn: "2027-01-09", cents: pesos(46_000) }];
+    const marks = [{ cardId: null, recurringId: "luz", month: "2027-01", currency: "ARS" as const, paidOn: "2027-01-09", pesosCents: pesos(46_000), id: "marca", version: 1 }];
     const [january, february] = all({ recurring: [repeats("luz", 40_000)], marks });
     expect(january).toMatchObject({ paidOn: "2027-01-09", pesosCents: pesos(46_000), lines: [{ pesosCents: pesos(46_000) }] });
     expect(february).toMatchObject({ paidOn: null, pesosCents: pesos(40_000) });
@@ -215,7 +215,7 @@ describe("What each month counts", () => {
   const months = [{ startedOn: "2027-01-04" }, { startedOn: "2027-02-04" }];
   const headphones = buy("auriculares", "2027-01-10", 90_000, 3);
   const rent = repeats("alquiler", 300_000);
-  const mark = (more: object) => ({ cardId: null, recurringId: null, month: "2027-01", currency: "ARS" as const, paidOn: "2027-02-05", cents: null, ...more });
+  const mark = (more: object) => ({ cardId: null, recurringId: null, month: "2027-01", currency: "ARS" as const, paidOn: "2027-02-05", pesosCents: null, id: "marca", version: 1, ...more });
   const counted = (payments: ReturnType<typeof all>) =>
     countedIn(payments, { from: "2027-02-04", to: "2027-03-03", months, chargesId: "cargos" }).map(({ categoryId, pesosCents, paid }) => [categoryId, pesosCents / 100, paid]);
 
@@ -247,7 +247,7 @@ describe("What each month counts", () => {
     const payments = all({
       expenses,
       recurring: [MUSIC, rent],
-      marks: some.filter((_, n) => n % 3 === 0).map(({ cardId, recurringId, month, currency }, n) => ({ cardId, recurringId, month, currency, paidOn: `2027-0${1 + (n % 5)}-04`, cents: null })),
+      marks: some.filter((_, n) => n % 3 === 0).map(({ cardId, recurringId, month, currency }, n) => ({ cardId, recurringId, month, currency, paidOn: `2027-0${1 + (n % 5)}-04`, pesosCents: null, id: "marca", version: 1 })),
     });
     // When all the months are added up. Then nothing is lost nor counted twice
     const spans = [["2027-01-01", "2027-01-03"], ["2027-01-04", "2027-02-03"], ["2027-02-04", "2027-03-03"], ["2027-03-04", "2027-12-31"]] as const;

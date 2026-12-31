@@ -80,6 +80,6 @@ export interface Person {
 /** Somebody who gets into the app for the first time, as the allowed person, with nothing loaded. */
 export async function newPerson(): Promise<Person> {
   const email = `${crypto.randomUUID()}@example.com`;
-  const jwt = await token({ email });
-  return { email, call: (method, path, body) => call(method, path, { body, jwt, env: { ALLOWED_EMAIL: email } }) };
+  // A token each time: a test may move the clock.
+  return { email, call: async (method, path, body) => call(method, path, { body, jwt: await token({ email }), env: { ALLOWED_EMAIL: email } }) };
 }

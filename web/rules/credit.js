@@ -49,7 +49,9 @@ import { nameMonth } from "./month.js";
  * @property {string} month
  * @property {Currency} currency
  * @property {string} paidOn
- * @property {number | null} cents what it cost in pesos, if it was not what the app said
+ * @property {number | null} pesosCents what it cost, if it was not what the app said
+ * @property {string} id
+ * @property {number} version
  *
  * @typedef {object} PaymentLine
  * @property {"purchase" | "recurring" | "charges"} kind
@@ -70,6 +72,7 @@ import { nameMonth } from "./month.js";
  * @property {string | null} closesOn
  * @property {string | null} dueOn null if it has no date
  * @property {string | null} paidOn
+ * @property {{ id: string, version: number } | null} mark to correct or undo it
  * @property {number} cents in its currency
  * @property {number} estimatedCents in pesos, before he said what it cost
  * @property {number} pesosCents what it counts
@@ -140,7 +143,7 @@ export function paymentsOf({ cards, expenses, recurring, charges, marks, until, 
   /** @param {Pick<Payment, "cardId" | "recurringId" | "month" | "currency">} which @param {{ closesOn: string | null, dueOn: string | null }} days @param {PaymentLine} line */
   const add = (which, days, line) => {
     const key = [which.cardId, which.recurringId, which.month, which.currency].join("|");
-    const payment = payments.get(key) ?? { ...which, ...days, paidOn: null, cents: 0, estimatedCents: 0, pesosCents: 0, lines: [] };
+    const payment = payments.get(key) ?? { ...which, ...days, paidOn: null, mark: null, cents: 0, estimatedCents: 0, pesosCents: 0, lines: [] };
     payment.lines.push(line);
     payments.set(key, payment);
   };
@@ -184,11 +187,12 @@ export function paymentsOf({ cards, expenses, recurring, charges, marks, until, 
     const { lines } = payment;
     const mark = marks.find((one) => one.cardId === payment.cardId && one.recurringId === payment.recurringId && one.month === payment.month && one.currency === payment.currency);
     payment.paidOn = mark?.paidOn ?? null;
+    payment.mark = mark ? { id: mark.id, version: mark.version } : null;
     payment.cents = lines.reduce((sum, { cents }) => sum + cents, 0);
     payment.estimatedCents = lines.reduce((sum, { pesosCents }) => sum + pesosCents, 0);
-    payment.pesosCents = mark?.cents ?? payment.estimatedCents;
-    if (typeof mark?.cents === "number") {
-      const parts = shareOut(mark.cents, lines.map(({ cents }) => cents));
+    payment.pesosCents = mark?.pesosCents ?? payment.estimatedCents;
+    if (typeof mark?.pesosCents === "number") {
+      const parts = shareOut(mark.pesosCents, lines.map(({ cents }) => cents));
       payment.lines = lines.map((line, index) => ({ ...line, pesosCents: parts[index] ?? 0 }));
     }
   }

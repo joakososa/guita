@@ -9,7 +9,10 @@ import { addIncome, updateIncome } from "./incomes";
 import { forget, listLearned } from "./learned";
 import { cards, categories } from "./lists";
 import { createRecurring, listRecurring, updateRecurring } from "./recurring";
+import { getCardRules, updateCardRules } from "./card-rules";
+import { listPayments, markPayment, setCharges, updatePayment } from "./payments";
 import type { Result } from "./result";
+import { today } from "./today";
 import { openSession } from "./users";
 
 export interface Bindings extends AccessBindings {
@@ -142,6 +145,34 @@ export function createApp(deps: AppDeps) {
     return reply(c, await updateRecurring(await session(c), c.req.param("id"), body));
   });
 
+  app.get("/api/payments", async (c) => c.json(await listPayments(await session(c))));
+
+  app.post("/api/payments", async (c) => {
+    const body = await readJson(c.req.raw);
+    if (!body) return c.json({ error: "Body must be a JSON object" }, 400);
+    return reply(c, await markPayment(await session(c), body));
+  });
+
+  app.patch("/api/payments/:id", async (c) => {
+    const body = await readJson(c.req.raw);
+    if (!body) return c.json({ error: "Body must be a JSON object" }, 400);
+    return reply(c, await updatePayment(await session(c), c.req.param("id"), body));
+  });
+
+  app.put("/api/cards/:id/charges/:month", async (c) => {
+    const body = await readJson(c.req.raw);
+    if (!body) return c.json({ error: "Body must be a JSON object" }, 400);
+    return reply(c, await setCharges(await session(c), c.req.param("id"), c.req.param("month"), body));
+  });
+
+  app.get("/api/card-rules", async (c) => c.json(await getCardRules(await session(c))));
+
+  app.patch("/api/card-rules", async (c) => {
+    const body = await readJson(c.req.raw);
+    if (!body) return c.json({ error: "Body must be a JSON object" }, 400);
+    return reply(c, await updateCardRules(await session(c), body));
+  });
+
   app.get("/api/dollar", async (c) => c.json(await currentDollar(c.env.DB, deps.fetch ?? ((url, init) => fetch(url, init)))));
 
   app.get("/api/learned", async (c) => reply(c, await listLearned(await session(c), c.req.query("since"))));
@@ -159,7 +190,7 @@ export function createApp(deps: AppDeps) {
   app.get("/api/expenses.csv", async (c) =>
     c.body(await expensesSheet(await session(c)), 200, {
       "Content-Type": "text/csv; charset=utf-8",
-      "Content-Disposition": `attachment; filename="guita-gastos-${new Date().toLocaleDateString("en-CA", { timeZone: "America/Argentina/Buenos_Aires" })}.csv"`,
+      "Content-Disposition": `attachment; filename="guita-gastos-${today()}.csv"`,
     }),
   );
 

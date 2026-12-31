@@ -39,3 +39,15 @@ What is saved (`test/cards.test.ts` and, from CRED-03 on, `test/recurring.test.t
 | CRED-14 (instalments from before Guita) | CRED-14 it keeps the first statement he said… · without a card it has none… · it is not an expense of the day he loads it | |
 | CRED-16 (he creates them) | CRED-03, CRED-16 he adds one from the account and one on a card | |
 | ADR-0005, ADR-0006, ADR-0007, ADR-0019 | sending it again… · a change based on an old version… · every change is recorded · nobody sees or changes… | |
+
+What he pays, the charges and his rules, through the API (`test/payments.test.ts`):
+
+| Requirement | Test | What it proves |
+| --- | --- | --- |
+| VIEW-05 (what is due, by date), CRED-01 | VIEW-05, CRED-01 his purchases, instalments and what repeats… | What repeats goes a year ahead |
+| CRED-04 (dollars), CRED-15 (dollars paid together) | CRED-04, CRED-15 the dollars are another payment… · CRED-04 what repeats in dollars uses the last rate… | What they cost is shared out; the pesos are still to pay |
+| CRED-06 (the statement), only its taxes and charges | CRED-06 he copies the taxes and charges… | They can be changed and taken out, and every change is recorded |
+| CRED-07, CRED-18 (his rules) | CRED-07, CRED-18 they start empty… · CRED-18 refuses… | |
+| CRED-08 (a payment counts in the month he makes it) | CRED-08 he marks one as paid, corrects the day, undoes it… · CRED-08 refuses a mark with… | Only what he really has to pay can be marked |
+| CRED-17 (the amount of that month only) | CRED-17 the amount he corrects is only of that month | |
+| ADR-0005, ADR-0007, ADR-0019 | an old version is refused, also the first time · sending a mark again… · nobody sees, marks or undoes… | |

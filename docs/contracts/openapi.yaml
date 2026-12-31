@@ -394,7 +394,6 @@ paths:
                 startedOn: { type: string, format: date, description: The day he was paid (BUD-07) }
                 salaryCents: { type: integer, minimum: 0 }
                 cardsCents: { type: integer, minimum: 0, description: 0 if missing (BUD-13) }
-                cardsInside: { type: boolean, description: "True if the cards are calculated, inside the estimates (BUD-20); false if missing. It does not change later (BUD-23)" }
                 savingsCents: { type: integer, minimum: 0, description: 0 if missing (BUD-14) }
       responses:
         "201":
@@ -1203,15 +1202,14 @@ components:
                     cents: { type: integer, minimum: 1 }
     BudgetSummary:
       type: object
-      required: [id, startedOn, endsOn, salaryCents, cardsCents, cardsInside, savingsCents, confirmedAt, createdAt, updatedAt, version, discardedAt]
+      required: [id, startedOn, endsOn, salaryCents, cardsCents, savingsCents, confirmedAt, createdAt, updatedAt, version, discardedAt]
       additionalProperties: false
       properties:
         id: { type: string, format: uuid }
         startedOn: { type: string, format: date, description: The day he was paid }
         endsOn: { type: [string, "null"], format: date, description: "The day before the next one; null while it is open or a draft (BUD-08)" }
         salaryCents: { type: integer, minimum: 0 }
-        cardsCents: { type: integer, minimum: 0, description: "Written by hand; 0 if they are inside (BUD-13)" }
-        cardsInside: { type: boolean, description: "The cards are inside the estimates (BUD-20, BUD-23)" }
+        cardsCents: { type: integer, minimum: 0 }
         savingsCents: { type: integer, minimum: 0 }
         confirmedAt: { type: [string, "null"], format: date-time, description: Null while he is building it }
         createdAt: { type: string, format: date-time }
@@ -1220,15 +1218,14 @@ components:
         discardedAt: { type: [string, "null"], format: date-time }
     Budget:
       type: object
-      required: [id, startedOn, endsOn, salaryCents, cardsCents, cardsInside, savingsCents, confirmedAt, createdAt, updatedAt, version, discardedAt, incomes, cardsDueCents, leftToShareCents, leftOverCents, previousLeftOverCents, lines, previousLines]
+      required: [id, startedOn, endsOn, salaryCents, cardsCents, savingsCents, confirmedAt, createdAt, updatedAt, version, discardedAt, incomes, leftToShareCents, leftOverCents, previousLeftOverCents, lines, previousLines]
       additionalProperties: false
       properties:
         id: { type: string, format: uuid }
         startedOn: { type: string, format: date, description: The day he was paid }
         endsOn: { type: [string, "null"], format: date, description: "The day before the next one; null while it is open or a draft (BUD-08)" }
         salaryCents: { type: integer, minimum: 0 }
-        cardsCents: { type: integer, minimum: 0, description: "Written by hand; 0 if they are inside (BUD-13)" }
-        cardsInside: { type: boolean, description: "The cards are inside the estimates (BUD-20, BUD-23)" }
+        cardsCents: { type: integer, minimum: 0 }
         savingsCents: { type: integer, minimum: 0 }
         confirmedAt: { type: [string, "null"], format: date-time, description: Null while he is building it }
         createdAt: { type: string, format: date-time }
@@ -1239,7 +1236,6 @@ components:
           description: Besides the salary, the ones that count (BUD-18)
           type: array
           items: { $ref: "#/components/schemas/Income" }
-        cardsDueCents: { type: integer, description: "What this month counts of the cards, paid or not; 0 if they are written by hand (BUD-20)" }
         leftOverCents: { type: integer, description: What came in minus what went out until now (BUD-19) }
         previousLeftOverCents: { type: [integer, "null"], description: "The same of the previous month, up to the day before this one starts (BUD-19)" }
         leftToShareCents: { type: integer, description: "Without the estimates, the cards and the savings; below zero it cannot start (BUD-03)" }

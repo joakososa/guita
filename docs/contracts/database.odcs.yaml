@@ -770,16 +770,6 @@ schema:
         required: false
         description: >-
           When he undid it (BUD-08); NULL = it counts.
-      - name: cards_inside
-        physicalType: INTEGER
-        logicalType: integer
-        required: true
-        description: >-
-          1 = the cards are inside the estimates and are calculated (BUD-20); 0 = they are `cards_cents`, as in the
-          months that started before delivery 3 (BUD-23).
-        customProperties:
-          - property: default
-            value: "0"
   - name: payments
     physicalName: payments
     physicalType: table

@@ -223,12 +223,9 @@ export function countsOn({ dueOn, paidOn, month }, months) {
  * @param {string} month.to the open month ends the day before he is likely to be paid again
  * @param {{ startedOn: string }[]} month.months the ones that had started by then
  * @param {string | null} month.chargesId the category "Cargos de tarjeta"
- * @param {boolean} [month.cardsByHand] it started before the cards were calculated: they are in the amount he wrote, so only
- *   what is not on a card counts, once he pays it (BUD-23)
  */
-export function countedIn(payments, { from, to, months, chargesId, cardsByHand = false }) {
+export function countedIn(payments, { from, to, months, chargesId }) {
   return payments
-    .filter((one) => !cardsByHand || (!one.cardId && one.paidOn))
     .filter((one) => {
       const day = countsOn(one, months);
       return day >= from && day <= to;

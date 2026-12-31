@@ -216,8 +216,8 @@ describe("What each month counts", () => {
   const headphones = buy("auriculares", "2027-01-10", 90_000, 3);
   const rent = repeats("alquiler", 300_000);
   const mark = (more: object) => ({ cardId: null, recurringId: null, month: "2027-01", currency: "ARS" as const, paidOn: "2027-02-05", pesosCents: null, id: "marca", version: 1, ...more });
-  const counted = (payments: ReturnType<typeof all>, more: object = {}) =>
-    countedIn(payments, { from: "2027-02-04", to: "2027-03-03", months, chargesId: "cargos", ...more }).map(({ categoryId, pesosCents, paid }) => [categoryId, pesosCents / 100, paid]);
+  const counted = (payments: ReturnType<typeof all>) =>
+    countedIn(payments, { from: "2027-02-04", to: "2027-03-03", months, chargesId: "cargos" }).map(({ categoryId, pesosCents, paid }) => [categoryId, pesosCents / 100, paid]);
 
   it("CRED-01, BUD-22 what is due in the month, each line in its category, and whether he paid it", () => {
     // Given the example of the spec with a rent, January paid and the taxes copied. When he pays the statement
@@ -238,13 +238,6 @@ describe("What each month counts", () => {
 
   it("CRED-19 what was left unpaid in January is in February too", () => {
     expect(counted(all({ recurring: [rent] }))).toEqual([["casa", 300_000, false], ["casa", 300_000, false]]);
-  });
-
-  it("BUD-23 a month with the cards by hand only counts what is not on a card and was paid", () => {
-    // Given a month that started before delivery 3. When it has a statement, a rent he paid and one he did not
-    const payments = all({ expenses: [headphones], recurring: [rent, repeats("luz", 40_000)], marks: [mark({ cardId: "azul" }), mark({ recurringId: "alquiler", month: "2027-02" })] });
-    // Then the amount he wrote by hand is not counted twice
-    expect(counted(payments, { cardsByHand: true })).toEqual([["casa", 300_000, true]]);
   });
 
   it("whatever he pays and when, each payment is in one month and only one", () => {

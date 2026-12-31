@@ -46,9 +46,8 @@ What he pays, the charges and his rules, through the API (`test/payments.test.ts
 | --- | --- | --- |
 | VIEW-05 (what is due, by date), CRED-01 | VIEW-05, CRED-01 his purchases, instalments and what repeats… | What repeats goes a year ahead |
 | CRED-04 (dollars), CRED-15 (dollars paid together) | CRED-04, CRED-15 the dollars are another payment… · CRED-04 what repeats in dollars uses the last rate… | What they cost is shared out; the pesos are still to pay |
-| CRED-06 (the statement), only its taxes and charges | CRED-06 he copies the taxes and charges… · CRED-06 the taxes and charges go to Cargos de tarjeta | They can be changed and taken out, and every change is recorded |
+| CRED-06 (the statement), only its taxes and charges | CRED-06 he copies the taxes and charges… | They can be changed and taken out, and every change is recorded |
 | CRED-07, CRED-18 (his rules) | CRED-07, CRED-18 they start empty… · CRED-18 refuses… | |
 | CRED-08 (a payment counts in the month he makes it) | CRED-08 he marks one as paid, corrects the day, undoes it… · CRED-08 refuses a mark with… | Only what he really has to pay can be marked |
 | CRED-17 (the amount of that month only) | CRED-17 the amount he corrects is only of that month | |
-| CRED-19 (a late payment) | CRED-19 what he did not pay in January goes to February… | It leaves January, so it is counted once |
 | ADR-0005, ADR-0007, ADR-0019 | an old version is refused, also the first time · sending a mark again… · nobody sees, marks or undoes… | |

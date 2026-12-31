@@ -1,5 +1,4 @@
--- The payments he made, the taxes and charges of each statement and his card rules (CRED-06 to CRED-08, ADR-0024), and
--- which months have the cards inside their estimates (BUD-23).
+-- The payments he made, the taxes and charges of each statement and his card rules (CRED-06 to CRED-08, ADR-0024).
 -- What each column means is in docs/contracts/database.odcs.yaml. Amounts are integer cents of a peso (ADR-0017).
 
 CREATE TABLE payments (
@@ -43,5 +42,3 @@ CREATE TABLE card_rules (
   CHECK (large_cents IS NULL OR large_cents > 0),
   CHECK (limit_cents IS NULL OR limit_cents > 0)
 );
-
-ALTER TABLE budgets ADD COLUMN cards_inside INTEGER NOT NULL DEFAULT 0;

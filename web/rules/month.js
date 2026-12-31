@@ -35,7 +35,7 @@ const MARGIN = 1.1;
  * @typedef {object} Money what comes in and what is set apart
  * @property {number} salaryCents
  * @property {{ cents: number }[]} incomes the others of that month (BUD-18)
- * @property {number | null} cardsCents the ones he wrote by hand; null if they are inside the estimates (BUD-13, BUD-20)
+ * @property {number | null} cardsCents an amount apart, until the app calculates them; null if they are inside the estimates (BUD-20)
  * @property {number} savingsCents
  */
 

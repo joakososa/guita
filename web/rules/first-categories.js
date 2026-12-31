@@ -1,5 +1,5 @@
 // The categories proposed the first time (CAT-01), and the colours to choose from. Generic on purpose: his real list is
-// only in the app. They are the ones of common-words.js, so that a taxi goes to Transporte from the first day.
+// only in the app.
 
 /** Told apart by lightness too, not only by hue. */
 export const PALETTE = [

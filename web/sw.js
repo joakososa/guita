@@ -12,7 +12,6 @@ const SHELL = [
   "/lib/api.js",
   "/lib/format.js",
   "/lib/html.js",
-  "/rules/common-words.js",
   "/rules/days.js",
   "/rules/download.js",
   "/rules/draft.js",

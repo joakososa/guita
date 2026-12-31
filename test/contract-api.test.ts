@@ -190,6 +190,37 @@ describe("API contract (docs/contracts/openapi.yaml)", () => {
     await whenRefused([["GET", "/api/recurring"], ["POST", "/api/recurring"], ["PATCH", one]]);
   });
 
+  it("/api/payments, the charges and /api/card-rules: every answer matches the contract", async () => {
+    // Given a card with a purchase in a past statement
+    const cardId = crypto.randomUUID();
+    const id = crypto.randomUUID();
+    const purchase = { phrase: "campera", date: "2027-01-10", loadedAt: "2027-01-10T12:00:00.000Z", amount: { cents: 5000, currency: "ARS" }, payment: { method: "card", cardId } };
+    const body = { id, cardId, month: "2027-01", currency: "ARS", paidOn: "2027-02-05", pesosCents: 5100 };
+    const one = `/api/payments/${id}`;
+    const charges = `/api/cards/${cardId}/charges/2027-01`;
+    await call("POST", "/api/cards", { body: { id: cardId, name: `Prueba ${cardId.slice(0, 8)}`, dates: { from: "2027-01", closingDay: 25, dueDay: 5 } } });
+    await call("POST", "/api/expenses", { body: purchase });
+    // When he copies its charges, marks it as paid, repeats it, corrects it or sends it wrong, and changes his rules
+    // Then each answer matches the contract
+    expect((await when("PUT", charges, { body: { cents: 100 } })).status).toBe(200);
+    expect((await when("PUT", charges, { body: {} })).status).toBe(400);
+    expect((await when("PUT", `/api/cards/${crypto.randomUUID()}/charges/2027-01`, { body: { cents: 100 } })).status).toBe(404);
+    expect((await when("POST", "/api/payments", { body })).status).toBe(201);
+    expect((await when("POST", "/api/payments", { body })).status).toBe(200);
+    expect((await when("POST", "/api/payments", { body: { ...body, id: undefined } })).status).toBe(409);
+    expect((await when("POST", "/api/payments", { body: {} })).status).toBe(400);
+    expect((await when("GET", "/api/payments")).body).not.toHaveLength(0);
+    expect((await when("PATCH", one, { body: { version: 1, discarded: true } })).status).toBe(200);
+    expect((await when("PATCH", one, { body: { version: 1, discarded: true } })).status).toBe(409);
+    expect((await when("PATCH", one, { body: { discarded: true } })).status).toBe(400);
+    expect((await when("PATCH", `/api/payments/${crypto.randomUUID()}`, { body: { version: 1, discarded: true } })).status).toBe(404);
+    const { version } = (await when("GET", "/api/card-rules")).body;
+    expect((await when("PATCH", "/api/card-rules", { body: { version, limitCents: 7000 } })).status).toBe(200);
+    expect((await when("PATCH", "/api/card-rules", { body: { version, limitCents: 7000 } })).status).toBe(409);
+    expect((await when("PATCH", "/api/card-rules", { body: {} })).status).toBe(400);
+    await whenRefused([["GET", "/api/payments"], ["POST", "/api/payments"], ["PATCH", one], ["PUT", charges], ["GET", "/api/card-rules"], ["PATCH", "/api/card-rules"]]);
+  });
+
   it("months, what was learned and downloads: every answer matches the contract", async () => {
     // Given an expense that taught something
     const category = crypto.randomUUID();

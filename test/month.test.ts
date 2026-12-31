@@ -1,0 +1,239 @@
+// The numbers of the month and its budget (docs/specs/budget.md, docs/specs/views.md). Given-When-Then. All invented.
+
+import { describe, expect, it } from "vitest";
+import { biggest, deviationsOf, leftOver, leftToShare, linesOf, paceOf, periodOf, suggestionOf } from "../web/rules/month.js";
+
+const pesos = (amount: number) => amount * 100;
+const CATEGORIES = [
+  { id: "salidas", name: "Salidas" },
+  { id: "citas", name: "Citas", parentId: "salidas" },
+  { id: "amigos", name: "Amigos", parentId: "salidas" },
+  { id: "super", name: "Súper" },
+  { id: "deuda", name: "Deuda", role: "debt" },
+];
+const spend = (categoryId: string | null, amount: number | null, method: "account" | "cash" | "card" = "account") => ({
+  categoryId,
+  pesosCents: amount === null ? null : pesos(amount),
+  payment: { method },
+});
+const plan = (categoryId: string, amount: number) => ({ categoryId, cents: pesos(amount), planned: true, ongoing: false, reason: null });
+const adjust = (categoryId: string, amount: number, more: { ongoing?: boolean; reason?: string } = {}) => ({
+  ...plan(categoryId, amount),
+  planned: false,
+  ongoing: more.ongoing ?? false,
+  reason: more.reason ?? null,
+});
+const lines = (estimates: ReturnType<typeof plan>[], expenses: ReturnType<typeof spend>[], categories: object[] = CATEGORIES) =>
+  linesOf({ categories: categories as typeof CATEGORIES, estimates, expenses });
+const line = (all: ReturnType<typeof lines>, id: string) => all.flatMap((one) => [one, ...one.inside]).find(({ categoryId }) => categoryId === id)!;
+
+describe("The month a day falls in", () => {
+  const months = [{ startedOn: "2027-02-05" }, { startedOn: "2027-01-04" }];
+
+  it.each([
+    ["2027-01-04", "2027-01-04", "2027-02-04"],
+    ["2027-02-04", "2027-01-04", "2027-02-04"],
+    ["2027-02-05", "2027-02-05", null],
+    ["2027-06-30", "2027-02-05", null],
+  ])("BUD-07, BUD-08 %s is in the month that starts on %s and ends on %s", (day, from, to) => {
+    // Given two months, the last one still open. When a day is looked for. Then it is in the last one that had started
+    expect(periodOf(day, months)).toEqual({ from, to });
+  });
+
+  it.each([
+    ["2027-01-03", { from: "2027-01-01", to: "2027-01-03" }],
+    ["2026-12-15", { from: "2026-12-01", to: "2026-12-31" }],
+    ["2028-02-10", { from: "2028-02-01", to: "2028-02-29" }],
+  ])("BUD-09 before the first one, %s is in its calendar month, up to where the first one starts", (day, period) => {
+    expect(periodOf(day, [{ startedOn: day.startsWith("2028") ? "2028-05-05" : "2027-01-04" }])).toEqual(period);
+  });
+
+  it("BUD-09 without any month, everything is by calendar", () => {
+    expect(periodOf("2026-12-31", [])).toEqual({ from: "2026-12-01", to: "2026-12-31" });
+  });
+});
+
+describe("Planned, spent and available", () => {
+  it("BUD-05, BUD-11 each sub-category has its numbers and the category adds them up", () => {
+    // Given Citas and Amigos with their estimates
+    // When he spends in both
+    const all = lines([plan("citas", 60_000), plan("amigos", 40_000)], [spend("citas", 35_000), spend("citas", 10_000, "cash"), spend("amigos", 50_000)]);
+    // Then each one has what is left, and Salidas the sum
+    expect(line(all, "citas")).toMatchObject({ original: pesos(60_000), adjusted: pesos(60_000), spent: pesos(45_000), available: pesos(15_000) });
+    expect(line(all, "amigos")).toMatchObject({ available: pesos(-10_000) });
+    expect(line(all, "salidas")).toMatchObject({ original: pesos(100_000), adjusted: pesos(100_000), spent: pesos(95_000), available: pesos(5_000) });
+  });
+
+  it("BUD-04, BUD-05 an adjustment changes the adjusted plan and never the original", () => {
+    // Given an estimate adjusted twice, and one added in the middle of the month
+    const all = lines([plan("citas", 60_000), adjust("citas", 80_000), adjust("citas", 75_000, { reason: "cumpleaños" }), adjust("super", 20_000)], []);
+    // Then the last one is the adjusted plan, and the added one had no original
+    expect(line(all, "citas")).toMatchObject({ original: pesos(60_000), adjusted: pesos(75_000), reason: "cumpleaños" });
+    expect(line(all, "super")).toMatchObject({ original: null, adjusted: pesos(20_000), available: pesos(20_000) });
+    expect(line(all, "salidas")).toMatchObject({ original: pesos(60_000), adjusted: pesos(75_000) });
+  });
+
+  it("BUD-12 what goes straight to a category with sub-categories has a line apart", () => {
+    // Given an expense and an estimate in Salidas itself
+    const all = lines([plan("salidas", 10_000), plan("citas", 60_000)], [spend("salidas", 4_000)]);
+    // Then they are in "sin detallar", the last line inside, and add to the category
+    expect(line(all, "salidas").inside.at(-1)).toMatchObject({ categoryId: "salidas", undetailed: true, adjusted: pesos(10_000), spent: pesos(4_000) });
+    expect(line(all, "salidas")).toMatchObject({ adjusted: pesos(70_000), spent: pesos(4_000) });
+  });
+
+  it("BUD-12 without an expense nor an estimate there, that line does not exist, nor in a category without sub-categories", () => {
+    const all = lines([plan("citas", 60_000)], [spend("super", 5_000)]);
+    expect(line(all, "salidas").inside.map(({ categoryId }) => categoryId)).toEqual(["citas", "amigos"]);
+    expect(line(all, "super").inside).toEqual([]);
+  });
+
+  it("BUD-17 a purchase with a card does not count, and what is given back subtracts", () => {
+    const all = lines([plan("super", 100_000)], [spend("super", 30_000), spend("super", 90_000, "card"), spend("super", -5_000)]);
+    expect(line(all, "super")).toMatchObject({ spent: pesos(25_000), available: pesos(75_000) });
+  });
+
+  it("BUD-05 what has no category yet is in a line of its own, and what has no amount adds nothing", () => {
+    const all = lines([], [spend(null, 7_000), spend("super", null)]);
+    expect(all.at(-1)).toMatchObject({ categoryId: null, spent: pesos(7_000), adjusted: null, available: null });
+    expect(line(all, "super").spent).toBe(0);
+  });
+
+  it("VIEW-07 an archived category is only there if that month had something in it", () => {
+    // Given Amigos and Súper archived, with an expense of that month only in Amigos
+    const archived = CATEGORIES.map((one) => (["amigos", "super"].includes(one.id) ? { ...one, archivedAt: "2027-02-01T00:00:00.000Z" } : one));
+    const all = lines([], [spend("amigos", 1_000)], archived);
+    expect(line(all, "amigos").spent).toBe(pesos(1_000));
+    expect(line(all, "super")).toBeUndefined();
+  });
+
+  it("BUD-11 whatever he spends and plans, the categories add up to everything", () => {
+    // Given many invented months
+    let seed = 7;
+    const random = (max: number) => (seed = (seed * 48271) % 2147483647) % max;
+    const ids = [...CATEGORIES.map(({ id }) => id), null];
+    for (let round = 0; round < 200; round++) {
+      const expenses = Array.from({ length: random(12) }, () => spend(ids[random(ids.length)]!, random(50_000) - 5_000));
+      const estimates = CATEGORIES.filter(() => random(2)).map(({ id }) => plan(id, random(90_000)));
+      // When they are shared out in lines
+      const all = lines(estimates, expenses);
+      // Then nothing is lost nor counted twice
+      const total = (of: (one: { spent: number; adjusted: number | null }) => number) => all.reduce((sum, one) => sum + of(one), 0);
+      expect(total(({ spent }) => spent)).toBe(expenses.reduce((sum, { pesosCents }) => sum + pesosCents!, 0));
+      expect(total(({ adjusted }) => adjusted ?? 0)).toBe(estimates.reduce((sum, { cents }) => sum + cents, 0));
+      for (const one of all.filter(({ inside }) => inside.length)) {
+        expect(one.spent).toBe(one.inside.reduce((sum, { spent }) => sum + spent, 0));
+      }
+    }
+  });
+});
+
+describe("Building the budget", () => {
+  const previous = (estimates: ReturnType<typeof plan>[], expenses: ReturnType<typeof spend>[]) => suggestionOf(line(lines(estimates, expenses), "citas"));
+
+  it("BUD-10 it suggests what he spent, and if he spent nothing, what he had estimated", () => {
+    expect(previous([plan("citas", 50_000)], [spend("citas", 64_000)])).toBe(pesos(64_000));
+    expect(previous([plan("citas", 50_000)], [])).toBe(pesos(50_000));
+    expect(previous([], [])).toBeNull();
+  });
+
+  it("BUD-10 if he was given back more than he spent, it suggests the estimate", () => {
+    expect(previous([plan("citas", 50_000)], [spend("citas", -2_000)])).toBe(pesos(50_000));
+  });
+
+  it("BUD-04 an adjustment from now on is what it suggests, and one only for that month is not", () => {
+    // Given he raised it from now on, and later only for that month
+    const estimates = [plan("citas", 50_000), adjust("citas", 70_000, { ongoing: true }), adjust("citas", 95_000)];
+    // Then the next month starts from the one that was from now on
+    expect(previous(estimates, [spend("citas", 90_000)])).toBe(pesos(70_000));
+    expect(previous([plan("citas", 50_000), adjust("citas", 95_000)], [spend("citas", 90_000)])).toBe(pesos(90_000));
+  });
+
+  const month = { salaryCents: pesos(1_000_000), incomes: [], cardsCents: pesos(150_000), savingsCents: pesos(200_000) };
+
+  it("BUD-03, BUD-13, BUD-14 what is left to share out is the example of the spec", () => {
+    const all = lines([plan("citas", 60_000), plan("amigos", 40_000), plan("super", 240_000)], []);
+    expect(leftToShare(month, all)).toBe(pesos(310_000));
+  });
+
+  it("BUD-03 it goes below zero when he plans more than he has", () => {
+    expect(leftToShare(month, lines([plan("super", 650_000)], []))).toBe(0);
+    expect(leftToShare(month, lines([plan("super", 650_001)], []))).toBe(pesos(-1));
+  });
+
+  it("BUD-18 another income raises what is left to share out", () => {
+    const bonus = { ...month, incomes: [{ cents: pesos(500_000) }], savingsCents: pesos(500_000) };
+    expect(leftToShare(bonus, lines([plan("super", 300_000)], []))).toBe(pesos(550_000));
+  });
+
+  it("BUD-19 what was left of a month is what came in minus what went out, whatever he had planned", () => {
+    // Given a month with a bonus, where he planned more than he spent
+    const all = lines([plan("super", 640_000)], [spend("super", 600_000), spend(null, 10_000), spend("citas", 80_000, "card")]);
+    expect(leftOver({ ...month, incomes: [{ cents: pesos(500_000) }] }, all)).toBe(pesos(540_000));
+  });
+});
+
+describe("Where the spending should be by today", () => {
+  const today = (day: string, spent: number, more = {}) => paceOf({ cents: pesos(60_000), spent: pesos(spent), startedOn: "2027-04-05", today: day, ...more });
+
+  it("BUD-15 half way through the month it is half of the estimate", () => {
+    // Given a month of 30 days that started on April 5. When it is its 15th day
+    expect(today("2027-04-19", 20_000)).toEqual({ expected: pesos(30_000), fast: false });
+  });
+
+  it("BUD-15 it is fast only when it is more than 10% above", () => {
+    expect(today("2027-04-19", 33_000).fast).toBe(false);
+    expect(today("2027-04-19", 33_001).fast).toBe(true);
+  });
+
+  it.each([
+    ["2027-04-05", 2_000],
+    ["2027-05-04", 60_000],
+    ["2027-05-20", 60_000],
+    ["2027-04-01", 0],
+  ])("BUD-15 on %s he should have spent $%i", (day, expected) => {
+    // From the first day, which already counts, to the end; if he is paid late, not more than all of it
+    expect(today(day, 0).expected).toBe(pesos(expected));
+  });
+
+  it("BUD-15 a month that starts on the 31st lasts until the end of a shorter one", () => {
+    // January 31 to February 27: 28 days
+    expect(today("2027-02-13", 0, { startedOn: "2027-01-31" }).expected).toBe(pesos(30_000));
+  });
+
+  it("BUD-16 what is paid all at once has no pace, nor what has no estimate", () => {
+    expect(today("2027-04-06", 60_000, { paced: false })).toEqual({ expected: null, fast: false });
+    expect(today("2027-04-06", 60_000, { cents: null })).toEqual({ expected: null, fast: false });
+  });
+});
+
+describe("What he sees in Mes", () => {
+  it("VIEW-02 the deviations are what he went over, what had no estimate and what he adjusted", () => {
+    // Given one of each, and one that went as planned
+    const all = lines(
+      [plan("citas", 60_000), plan("amigos", 40_000), adjust("super", 300_000, { reason: "cosas para la casa" }), plan("super", 240_000)].sort((a, b) => Number(b.planned) - Number(a.planned)),
+      [spend("citas", 75_000), spend("amigos", 40_000), spend("salidas", 3_000), spend("super", 10_000)],
+    );
+    const { over, unplanned, adjusted } = deviationsOf(all);
+    // Then the sub-categories are in their list, not the category that contains them
+    expect(over.map(({ categoryId, available }) => [categoryId, available])).toEqual([["citas", pesos(-15_000)]]);
+    expect(unplanned.map(({ categoryId, undetailed, spent }) => [categoryId, undetailed, spent])).toEqual([["salidas", true, pesos(3_000)]]);
+    expect(adjusted.map(({ categoryId, original, adjusted: now, reason }) => [categoryId, original, now, reason])).toEqual([["super", pesos(240_000), pesos(300_000), "cosas para la casa"]]);
+  });
+
+  it("VIEW-02 the one he went over the most is first, and an adjustment back to the same amount is not a deviation", () => {
+    const all = lines([plan("citas", 10_000), plan("super", 10_000), adjust("super", 12_000), adjust("super", 10_000)], [spend("citas", 11_000), spend("super", 15_000)]);
+    expect(deviationsOf(all).over.map(({ categoryId }) => categoryId)).toEqual(["super", "citas"]);
+    expect(deviationsOf(all).adjusted).toEqual([]);
+  });
+
+  it("VIEW-06 where he spends the most, compared with the previous month, without debts", () => {
+    // Given two months
+    const before = lines([], [spend("super", 230_000), spend("citas", 64_000)]);
+    const now = lines([], [spend("super", 200_000), spend("citas", 90_000), spend("amigos", 130_000), spend("deuda", 500_000)]);
+    // Then the categories go from more to less, the same as their sub-categories, each one with what it was before
+    expect(biggest(now, before, CATEGORIES)).toMatchObject([
+      { categoryId: "salidas", spent: pesos(220_000), before: pesos(64_000), inside: [{ categoryId: "amigos", spent: pesos(130_000), before: 0 }, { categoryId: "citas", spent: pesos(90_000), before: pesos(64_000) }] },
+      { categoryId: "super", spent: pesos(200_000), before: pesos(230_000), inside: [] },
+    ]);
+  });
+});

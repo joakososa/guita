@@ -220,7 +220,7 @@ test("VIEW-04, BUD-05, BUD-17 a category shows its sub-categories and its expens
   await expect(page.locator("#expenses > li")).toHaveCount(1);
   await expect(page.locator("#expenses")).toContainText("Cena");
   await expect(page.locator("#with-card")).toContainText("Entradas");
-  await expect(page.locator("#view")).toContainText("Con tarjeta, no cuenta todavía");
+  await expect(page.locator("#view")).toContainText("Cada una cuenta en el mes en que la pagás");
   // And when he corrects an expense, he comes back to its category with the new numbers
   await page.getByRole("button", { name: /Cena/ }).click();
   await page.locator(".fact", { hasText: "Categoría" }).click();
@@ -485,10 +485,10 @@ test("BUD-06, BUD-17 what goes with a card or in another month does not use this
   // Given a month
   await givenMonth(request, 3, [[ids.dates, 60_000]]);
   await open(page);
-  // When it is with a card, it says that it does not count yet
+  // When it is with a card, it does not say how he goes until he says which one
   await page.locator("#phrase").fill("14 mil, cena, citas, con tarjeta");
-  await expect(page.locator("#effect")).toContainText("Con tarjeta, no cuenta todavía");
-  await expect(page.locator("#effect .bar")).toHaveCount(0);
+  await expect(page.locator(".fact", { hasText: "Forma de pago" })).toContainText("¿Con qué tarjeta?");
+  await expect(page.locator("#effect")).toHaveCount(0);
   // And when it is from before he was paid, there is nothing to say
   await page.locator("#phrase").fill("14 mil, cena, citas");
   await expect(page.locator("#effect .bar")).toHaveCount(1);

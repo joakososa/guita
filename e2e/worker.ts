@@ -9,6 +9,9 @@ import { createApp, type Bindings } from "../src/app";
 
 let ready: Promise<{ app: ReturnType<typeof createApp>; token: string }> | null = null;
 
+/** What ComparaDólar would answer, invented: 1 dollar at $1.500. */
+const quotes = () => [{ slug: "bancor", bid: 1450, ask: 1500, usdType: "Oficial", lastSeenAt: new Date().toISOString() }];
+
 async function init(env: Bindings) {
   const { publicKey, privateKey } = await generateKeyPair("RS256", { extractable: true });
   const jwk = { ...(await exportJWK(publicKey)), kid: "e2e", alg: "RS256" };
@@ -19,7 +22,7 @@ async function init(env: Bindings) {
     .setIssuedAt()
     .setExpirationTime("2h")
     .sign(privateKey);
-  return { app: createApp({ getKeyFor: () => createLocalJWKSet({ keys: [jwk] }) }), token };
+  return { app: createApp({ getKeyFor: () => createLocalJWKSet({ keys: [jwk] }), fetch: async () => Response.json(quotes()) }), token };
 }
 
 export default {

@@ -5,7 +5,7 @@ apiVersion: v3.2.0
 kind: DataContract
 id: guita-d1
 name: guita
-version: 2.3.0
+version: 2.4.0
 status: active
 description:
   purpose: >-
@@ -180,7 +180,7 @@ schema:
     physicalType: table
     logicalType: object
     description: >-
-      His cards, for now only their name (CARD-01). Closing and due dates arrive with delivery 3.
+      His cards (CARD-01). Their closing and due days are in `card_dates`.
     customProperties:
       - property: indexes
         value:
@@ -246,6 +246,72 @@ schema:
         required: false
         description: >-
           When he archived it; NULL = in use.
+      - name: owner
+        physicalType: TEXT
+        logicalType: string
+        required: false
+        description: >-
+          The person it belongs to, if it is not his: what he buys with it is paid to them (CRED-12).
+  - name: card_dates
+    physicalName: card_dates
+    physicalType: table
+    logicalType: object
+    description: >-
+      When each card closes and is due, one row per change (CRED-02, ADR-0024). The first one also holds for what he
+      bought before.
+    properties:
+      - name: card_id
+        physicalType: TEXT
+        logicalType: string
+        primaryKey: true
+        primaryKeyPosition: 1
+        required: true
+        description: >-
+          The card.
+        customProperties:
+          - property: references
+            value: cards.id
+      - name: from_month
+        physicalType: TEXT
+        logicalType: string
+        primaryKey: true
+        primaryKeyPosition: 2
+        required: true
+        description: >-
+          YYYY-MM: it holds from the statement that closes in this month on, until the next row.
+      - name: user_id
+        physicalType: TEXT
+        logicalType: string
+        required: true
+        description: >-
+          Whose row it is. The server sets it from the Access session; never accepted from the client (ADR-0019).
+        customProperties:
+          - property: references
+            value: users.id
+      - name: closing_day
+        physicalType: INTEGER
+        logicalType: integer
+        required: true
+        description: >-
+          1 to 31; in a shorter month, its last day.
+      - name: due_day
+        physicalType: INTEGER
+        logicalType: integer
+        required: true
+        description: >-
+          1 to 31: the first one after it closes.
+      - name: dollars_day
+        physicalType: INTEGER
+        logicalType: integer
+        required: false
+        description: >-
+          When he pays its dollars, between closing and due; NULL = with the pesos (CRED-04).
+      - name: updated_at
+        physicalType: TEXT
+        logicalType: string
+        required: true
+        description: >-
+          Last change, ISO 8601 UTC.
   - name: expenses
     physicalName: expenses
     physicalType: table

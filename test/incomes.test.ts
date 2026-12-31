@@ -56,8 +56,8 @@ describe("Another income in the month", () => {
   });
 
   it("BUD-03, BUD-18 with another income, a draft that was below zero can start", async () => {
-    // Given a draft with more cards than salary
-    const january = await paid("2027-01-04", { cardsCents: pesos(1_200_000) });
+    // Given a draft with more savings than salary
+    const january = await paid("2027-01-04", { savingsCents: pesos(1_200_000) });
     expect((await me.call("PATCH", `/api/budgets/${january.id}`, { version: 1, confirmed: true })).status).toBe(400);
     // When he adds what covers it
     await ok(add(january));

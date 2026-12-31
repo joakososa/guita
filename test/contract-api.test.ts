@@ -150,9 +150,9 @@ describe("API contract (docs/contracts/openapi.yaml)", () => {
     expect((await when("GET", one)).status).toBe(200);
     expect((await when("GET", missing)).status).toBe(404);
     expect((await when("PATCH", one, { body: { version: 1, confirmed: true } })).status).toBe(200);
-    expect((await when("PATCH", one, { body: { version: 1, cardsCents: 0 } })).status).toBe(409);
-    expect((await when("PATCH", one, { body: { cardsCents: 0 } })).status).toBe(400);
-    expect((await when("PATCH", missing, { body: { version: 1, cardsCents: 0 } })).status).toBe(404);
+    expect((await when("PATCH", one, { body: { version: 1, savingsCents: 0 } })).status).toBe(409);
+    expect((await when("PATCH", one, { body: { savingsCents: 0 } })).status).toBe(400);
+    expect((await when("PATCH", missing, { body: { version: 1, savingsCents: 0 } })).status).toBe(404);
     await whenRefused([["GET", "/api/budgets"], ["POST", "/api/budgets"], ["GET", one], ["PATCH", one], ["POST", estimates]]);
     // And the same with another income
     const incomes = `${one}/incomes`;

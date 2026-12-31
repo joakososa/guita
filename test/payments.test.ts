@@ -1,4 +1,5 @@
-// What he pays, the charges and his rules, through the API (docs/specs/credit.md, ADR-0024).
+// What he pays, the charges, his rules and the cards inside the budget, through the API (docs/specs/credit.md,
+// docs/specs/budget.md, ADR-0024).
 // Given-When-Then. Names and amounts are invented.
 
 import { env } from "cloudflare:workers";
@@ -156,5 +157,66 @@ describe("His card rules", () => {
 
   it.each([{ largeCents: 5 }, { version: 0 }, { version: 0, largeCents: 0 }, { version: 0, dollars: "sí" }])("CRED-18 refuses %j", async (wrong) => {
     expect((await change(wrong)).status).toBe(400);
+  });
+});
+
+describe("The cards inside the budget", () => {
+  const start = (startedOn: string, more: object = {}) => ok(me.call("POST", "/api/budgets", { startedOn, salaryCents: pesos(1_000_000), ...more }));
+  const confirm = (one: { id: string; version: number }) => ok(me.call("PATCH", `/api/budgets/${one.id}`, { version: one.version, confirmed: true }));
+  const read = ({ id }: { id: string }) => ok(me.call("GET", `/api/budgets/${id}`));
+  const line = (one: { lines: { categoryId: string }[] }, id: string) => one.lines.find(({ categoryId }) => categoryId === id);
+
+  it("BUD-20, BUD-21, BUD-22 February has the statement and the rent inside, and suggests at least that", async () => {
+    // Given January, with headphones in 3 instalments and a rent he paid
+    const january = await confirm(await start("2027-01-04"));
+    await buy("Auriculares", "2027-01-10", 90_000, 3);
+    const { id: rent } = await addRent();
+    await ok(pay({ recurringId: rent, paidOn: "2027-01-10" }));
+    expect(line(await read(january), home)).toMatchObject({ spent: pesos(300_000), committed: 0 });
+    expect(line(await read(january), clothes)).toMatchObject({ spent: 0, committed: 0 });
+    // When he is paid on February 4
+    at("2027-02-04");
+    const february = await start("2027-02-04");
+    // Then it suggests what is committed, and what is left to share out subtracts it only once
+    expect(line(february, clothes)).toMatchObject({ original: pesos(30_000), committed: pesos(30_000), available: 0 });
+    expect(line(february, home)).toMatchObject({ original: pesos(300_000), committed: pesos(300_000) });
+    expect(february).toMatchObject({ cardsDueCents: pesos(30_000), leftToShareCents: pesos(670_000) });
+    // And paying the statement moves it to what was spent
+    await confirm(february);
+    await ok(pay({ cardId: card }));
+    expect(line(await read(february), clothes)).toMatchObject({ spent: pesos(30_000), fixed: pesos(30_000), committed: 0, available: 0 });
+  });
+
+  it("CRED-19 what he did not pay in January goes to February, and leaves January", async () => {
+    // Given a rent due on January 10 that he did not mark
+    const january = await confirm(await start("2027-01-04"));
+    await addRent();
+    expect(line(await read(january), home)).toMatchObject({ committed: pesos(300_000) });
+    // When February starts. Then it has two
+    at("2027-02-04");
+    const february = await confirm(await start("2027-02-04"));
+    expect(line(await read(february), home)).toMatchObject({ committed: pesos(600_000) });
+    expect(line(await read(january), home)).toMatchObject({ committed: 0, spent: 0 });
+  });
+
+  it("BUD-24 what he says he had paid stays in the month that ends", async () => {
+    const january = await confirm(await start("2027-01-04"));
+    const { id: rent } = await addRent();
+    at("2027-02-04");
+    await ok(pay({ recurringId: rent, paidOn: "2027-02-03" }));
+    const february = await confirm(await start("2027-02-04"));
+    expect(line(await read(january), home)).toMatchObject({ spent: pesos(300_000) });
+    expect(line(await read(february), home)).toMatchObject({ spent: 0, committed: pesos(300_000) });
+    // And it is what was left of January
+    expect((await read(february)).previousLeftOverCents).toBe(pesos(700_000));
+  });
+
+  it("CRED-06 the taxes and charges go to Cargos de tarjeta", async () => {
+    await confirm(await start("2027-01-04"));
+    await buy("Campera", "2026-12-20", 60_000);
+    await ok(me.call("PUT", `/api/cards/${card}/charges/2026-12`, { cents: pesos(1_200) }));
+    const charges = (await ok(me.call("GET", "/api/categories"))).find(({ role }: { role: string }) => role === "card_charges").id;
+    const [january] = await ok(me.call("GET", "/api/budgets"));
+    expect(line(await read(january), charges)).toMatchObject({ committed: pesos(1_200) });
   });
 });

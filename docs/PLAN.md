@@ -23,8 +23,8 @@ Goal, not a promise: deliveries 1 and 2 by 2027-01-04, the first payday of the y
 | 3b | Database of delivery 1: contract and tables; spec of his cards (CARD-01, approved 2026-12-31) | In review | 3 |
 | 4 | Reading a phrase (amount, currency, date, card, category), with its tests | In review | 3 |
 | 5 | API with its contract: users, categories and cards | In review | 3b |
-| 5b | API: expenses and what the app learns from them | To do | 4, 5 |
-| 5c | API: what was learned (see, forget), downloads | To do | 5b |
+| 5b | API: expenses and what the app learns from them | In review | 4, 5 |
+| 5c | API: totals per day and month, what was learned (see, forget), downloads | To do | 5b |
 | 6 | Dollar rate (Bancor and Ciudad) | To do | 3 |
 | 7 | Screens: visual base, Cargar, Días, Más | To do | 5c |
 | 8 | The notes example goes | To do | 7 |

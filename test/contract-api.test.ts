@@ -143,6 +143,33 @@ describe("API contract (docs/contracts/openapi.yaml)", () => {
     await whenRefused([["GET", path], ["POST", path], ["PATCH", one]]);
   });
 
+  it("/api/expenses: every answer matches the contract", async () => {
+    // Given an expense in dollars, to see every datum with a value
+    const id = crypto.randomUUID();
+    const body = {
+      id,
+      phrase: "20 dólares curso",
+      date: "2027-01-15",
+      loadedAt: "2027-01-15T12:00:00.000Z",
+      amount: { cents: 2000, currency: "USD" },
+      rate: { cents: 150_000, source: "manual", day: "2027-01-15" },
+    };
+    const one = `/api/expenses/${id}`;
+    // When it is saved, repeated, listed, changed or sent wrong, with and without a session
+    // Then each answer matches the contract
+    expect((await when("POST", "/api/expenses", { body })).status).toBe(201);
+    expect((await when("POST", "/api/expenses", { body })).status).toBe(200);
+    expect((await when("POST", "/api/expenses", { body: { ...body, phrase: "otra" } })).status).toBe(409);
+    expect((await when("POST", "/api/expenses", { body: {} })).status).toBe(400);
+    expect((await when("GET", "/api/expenses?month=2027-01")).status).toBe(200);
+    expect((await when("GET", "/api/expenses")).status).toBe(400);
+    expect((await when("PATCH", one, { body: { version: 1, discarded: true } })).status).toBe(200);
+    expect((await when("PATCH", one, { body: { version: 1, discarded: true } })).status).toBe(409);
+    expect((await when("PATCH", one, { body: { discarded: true } })).status).toBe(400);
+    expect((await when("PATCH", `/api/expenses/${crypto.randomUUID()}`, { body: { version: 1, discarded: true } })).status).toBe(404);
+    await whenRefused([["GET", "/api/expenses?month=2027-01"], ["POST", "/api/expenses"], ["PATCH", one]]);
+  });
+
   it("an unknown /api route: 404 and 401 match the contract", async () => {
     // Given a route that does not exist
     // When it is called with and without a session

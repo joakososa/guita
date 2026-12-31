@@ -1,0 +1,12 @@
+# Tests: changing expenses (`docs/specs/expenses.md`)
+
+In `test/expenses.test.ts`. The screens come with row 7 of the plan.
+
+| Requirement | Test | What it proves |
+| --- | --- | --- |
+| MOV-01 (change any datum) | MOV-01 he changes any datum, of any month, and the rest stays | Changing the date moves it to its month |
+| MOV-02 (discard and restore) | MOV-02 a discarded one goes to its list and comes back just as it was | |
+| MOV-03 (nothing is deleted) | MOV-03 there is no way to delete one | |
+| MOV-04 (changed somewhere else) | MOV-04 it is not overwritten if it changed somewhere else | It shows how it is now, and nothing is learned from the refused change |
+| ADR-0006 (record of changes) | ADR-0006 every change is recorded with how it was and how it is | |
+| ADR-0019 (every row has an owner) | ADR-0019 nobody sees, changes or uses what belongs to somebody else | Neither their expenses, nor their categories, nor their cards |

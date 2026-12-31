@@ -6,10 +6,10 @@ import { cards, categories } from "./lists";
 import type { Session } from "./users";
 
 /** Changes when the tables do, so that whoever rebuilds from a file knows what it has. */
-const SCHEMA_VERSION = 1;
+const SCHEMA_VERSION = 2;
 
 /** The tables with rows of his, in the order in which they can be loaded into an empty database. */
-const TABLES = ["users", "categories", "cards", "expenses", "learned", "downloads", "audit_log"] as const;
+const TABLES = ["users", "categories", "cards", "expenses", "budgets", "estimates", "learned", "downloads", "audit_log"] as const;
 
 /** Every row of his, as it is in the database, and records that he downloaded it. */
 export async function downloadEverything({ db, userId }: Session) {

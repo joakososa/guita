@@ -109,6 +109,33 @@ describe("Database rules", () => {
     await expect(insert("expenses", expense(amount))).rejects.toThrow(/CHECK/);
   });
 
+  it("BUD-03, BUD-07 there is one draft at most, and one month per day, without counting the undone ones", async () => {
+    // Given a month already started and a draft
+    const budget = (startedOn: string, changes = {}) => ({ id: crypto.randomUUID(), user_id: user, started_on: startedOn, salary_cents: 1, created_at: NOW, updated_at: NOW, ...changes });
+    await insert("budgets", budget("2027-01-04", { confirmed_at: NOW }));
+    await insert("budgets", budget("2027-02-04"));
+    // When another draft or another month of the same day is saved
+    // Then it is refused, unless it is undone or of somebody else
+    await expect(insert("budgets", budget("2027-03-04"))).rejects.toThrow(/UNIQUE/);
+    await expect(insert("budgets", budget("2027-01-04", { confirmed_at: NOW }))).rejects.toThrow(/UNIQUE/);
+    await expect(insert("budgets", budget("2027-01-04", { discarded_at: NOW }))).resolves.toBeTruthy();
+    await expect(insert("budgets", budget("2027-02-04", { user_id: other }))).resolves.toBeTruthy();
+  });
+
+  it("BUD-05 a category has one original plan in a month, and as many adjustments as he makes", async () => {
+    // Given the original plan of a category
+    const [budget, one] = [crypto.randomUUID(), category()];
+    await insert("categories", one);
+    await insert("budgets", { id: budget, user_id: user, started_on: "2027-01-04", salary_cents: 1, created_at: NOW, updated_at: NOW });
+    const estimate = (planned: number) => ({ id: crypto.randomUUID(), user_id: user, budget_id: budget, category_id: one.id, cents: 1, planned, created_at: NOW, updated_at: NOW });
+    await insert("estimates", estimate(1));
+    // When another original is saved, and two adjustments
+    // Then only the original is refused
+    await expect(insert("estimates", estimate(1))).rejects.toThrow(/UNIQUE/);
+    await insert("estimates", estimate(0));
+    await expect(insert("estimates", estimate(0))).resolves.toBeTruthy();
+  });
+
   it("ADR-0021 the same word is learned in one row", async () => {
     // Given a learned word
     const id = crypto.randomUUID();

@@ -1,7 +1,7 @@
 # Tests: the month and its budget (`docs/specs/budget.md`)
 
-The numbers, in `test/month.test.ts`, on the pure rules of `web/rules/month.js` (ADR-0016). What is saved and what he sees
-on the screen come with rows 12 and 13 of the plan.
+The numbers, in `test/month.test.ts`, on the pure rules of `web/rules/month.js` (ADR-0016). What is saved, through the API,
+in `test/budgets.test.ts` (second table). What he sees on the screen comes with row 13 of the plan.
 
 | Requirement | Test | What it proves |
 | --- | --- | --- |
@@ -20,3 +20,17 @@ on the screen come with rows 12 and 13 of the plan.
 | BUD-17 (cards do not count yet) | BUD-17 a purchase with a card does not count… | What he is given back subtracts |
 | BUD-18 (another income) | BUD-18 another income raises what is left to share out | |
 | BUD-19 (what was left of the month) | BUD-19 what was left of a month is what came in minus what went out… | It does not depend on what he had planned |
+
+What is saved (`test/budgets.test.ts`):
+
+| Requirement | Test | What it proves |
+| --- | --- | --- |
+| BUD-01 (the month starts with "Cobré") | BUD-01, BUD-03 it is a draft until he starts it… · BUD-01 there is one draft at a time… · BUD-01 a month … is refused | The previous month stays open until the new one starts; a retry does not repeat it |
+| BUD-02 (a proposed budget), BUD-10 | BUD-02, BUD-10 the draft comes with what he spent… · BUD-02 the first month starts empty… · BUD-02 changing an estimate of the draft replaces it · BUD-02 in a draft an estimate has no reason… | Also what went straight to a category; what was spent since the new payday is not of the previous month |
+| BUD-03 (it does not start below zero) | BUD-03, BUD-13, BUD-14 the example of the spec leaves $310.000… · BUD-03 the same change that starts it… · BUD-03 an adjustment can leave it below zero… | One peso over is refused and nothing is lost; once started, it is allowed |
+| BUD-04 (adjusting), BUD-05 | BUD-04, BUD-05 an adjustment is another row… · BUD-04 from now on… · BUD-04 sending an adjustment again… · BUD-04 an estimate … is refused | |
+| BUD-07 (the day he was paid) | BUD-07 an expense is in the month of its date… · BUD-07 a month cannot start before the previous one… | Correcting the day moves the expenses by itself |
+| BUD-08 (undoing) | BUD-08 undoing Cobré gives its expenses back… · BUD-08 only the last month can be undone… | It can be brought back with all it had |
+| BUD-13 (cards by hand), VIEW-07 | BUD-13, VIEW-07 a month that ended keeps its plan… | Correcting an old expense changes that month's numbers |
+| BUD-17 (cards do not count yet) | BUD-17 a purchase with a card and a discarded one do not count | |
+| ADR-0005, ADR-0006, ADR-0019 | The three of "Safety" · ADR-0005 the change … is refused | Old versions, the record of changes, and somebody else's month |

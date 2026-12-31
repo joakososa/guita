@@ -9,7 +9,7 @@ import type { Session } from "./users";
 
 const PHRASE_MAX = 500;
 const DETAIL_MAX = 200;
-const CENTS_MAX = 1e13;
+export const CENTS_MAX = 1e13;
 const RATE_MAX = 1e9;
 
 const KINDS = ["expense", "owed"] as const;
@@ -125,14 +125,24 @@ export async function monthTotals(session: Session, month: string): Promise<{ ok
   return { ok: true, value: { month, ...daysOf(await listExpenses(session, { month })) } };
 }
 
+interface Filter {
+  month?: string;
+  state?: "to_complete" | "discarded";
+  /** From that day on, and up to that one. */
+  from?: string;
+  to?: string;
+}
+
 /** From newest to oldest. Without a filter, all the ones that count. */
-export async function listExpenses({ db, userId }: Session, { month, state }: { month?: string; state?: "to_complete" | "discarded" }): Promise<Expense[]> {
+export async function listExpenses({ db, userId }: Session, { month, state, from, to }: Filter): Promise<Expense[]> {
   const conditions = ["user_id = ?", state === "discarded" ? "discarded_at IS NOT NULL" : "discarded_at IS NULL"];
   if (state === "to_complete") conditions.push(TO_COMPLETE);
-  if (month) conditions.push("spent_on BETWEEN ? AND ?");
+  const [first, last] = month ? [`${month}-01`, `${month}-31`] : [from, to];
+  if (first) conditions.push("spent_on >= ?");
+  if (last) conditions.push("spent_on <= ?");
   const { results } = await db
     .prepare(`SELECT * FROM expenses WHERE ${conditions.join(" AND ")} ORDER BY spent_on DESC, loaded_at DESC, id`)
-    .bind(userId, ...(month ? [`${month}-01`, `${month}-31`] : []))
+    .bind(userId, ...[first, last].filter((day) => day !== undefined))
     .all<Row>();
   return results.map(fromRow);
 }
@@ -321,7 +331,7 @@ const isRate = (value: unknown): value is NonNullable<Data["rate"]> =>
   isObject(value) && isInteger(value.cents, RATE_MAX) && value.cents > 0 && isOneOf(RATE_SOURCES, value.source) && isDay(value.day);
 const isOneOf = <T extends string>(options: readonly T[], value: unknown): value is T => options.includes(value as T);
 
-function isDay(value: unknown): value is string {
+export function isDay(value: unknown): value is string {
   if (typeof value !== "string" || !/^20\d\d-\d\d-\d\d$/.test(value)) return false;
   const day = new Date(`${value}T00:00:00Z`);
   return !Number.isNaN(day.getTime()) && day.toISOString().startsWith(value);

@@ -55,6 +55,16 @@ const noToken = { jwt: null };
 const otherEmail = async () => ({ jwt: await token({ email: "otro@example.com" }) });
 const notConfigured = { env: { POLICY_AUD: "" } };
 
+/** Without a session, with somebody else's, and with Access not configured. */
+async function whenRefused(operations: [string, string][]) {
+  for (const [method, path] of operations) {
+    const body = method === "GET" ? undefined : {};
+    expect((await when(method, path, { body, ...noToken })).status).toBe(401);
+    expect((await when(method, path, { body, ...(await otherEmail()) })).status).toBe(403);
+    expect((await when(method, path, { body, ...notConfigured })).status).toBe(500);
+  }
+}
+
 async function givenANote(text = "nota de contrato") {
   const id = crypto.randomUUID();
   const res = await call("POST", "/api/notes", { body: { id, text } });
@@ -110,6 +120,27 @@ describe("API contract (docs/contracts/openapi.yaml)", () => {
     expect((await when("PATCH", path, { body: { version: 2, text: "x" }, ...noToken })).status).toBe(401);
     expect((await when("PATCH", path, { body: { version: 2, text: "x" }, ...(await otherEmail()) })).status).toBe(403);
     expect((await when("PATCH", path, { body: { version: 2, text: "x" }, ...notConfigured })).status).toBe(500);
+  });
+
+  it.each([
+    ["/api/categories", { name: "De contrato", color: "#2f6fde" }],
+    ["/api/cards", { name: "De contrato" }],
+  ])("%s: every answer matches the contract", async (path, data) => {
+    // Given a new one
+    const id = crypto.randomUUID();
+    const one = `${path}/${id}`;
+    // When it is added, repeated, listed, changed or sent wrong, with and without a session
+    // Then each answer matches the contract
+    expect((await when("POST", path, { body: { id, ...data } })).status).toBe(201);
+    expect((await when("POST", path, { body: { id, ...data } })).status).toBe(200);
+    expect((await when("POST", path, { body: data })).status).toBe(409);
+    expect((await when("POST", path, { body: {} })).status).toBe(400);
+    expect((await when("GET", path)).status).toBe(200);
+    expect((await when("PATCH", one, { body: { version: 1, archived: true } })).status).toBe(200);
+    expect((await when("PATCH", one, { body: { version: 1, archived: true } })).status).toBe(409);
+    expect((await when("PATCH", one, { body: { archived: true } })).status).toBe(400);
+    expect((await when("PATCH", `${path}/${crypto.randomUUID()}`, { body: { version: 1, archived: true } })).status).toBe(404);
+    await whenRefused([["GET", path], ["POST", path], ["PATCH", one]]);
   });
 
   it("an unknown /api route: 404 and 401 match the contract", async () => {

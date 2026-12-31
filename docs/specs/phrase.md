@@ -18,7 +18,7 @@ Spanish; all the examples are invented.
 | PHR-06 | The date is today unless he says another one: "ayer", "anteayer", "el 5", "5/12", "el 5 de diciembre". It is never in the future: "el 28", said on January 5, is December 28. |
 | PHR-07 | The payment method is the Mercado Pago account unless he names another: cash or any of his cards. "Mercado Pago" alone is the account; "tarjeta Mercado Pago" is the card. |
 | PHR-08 | "En 3 cuotas" is understood. If he did not name a card, the app asks which one. |
-| PHR-09 | The category comes, in this order, from the one he names, from what the app learned (`LRN`) and from a list of common words ("uber", "farmacia"). If nothing matches, the app asks for it. |
+| PHR-09 | The category comes, in this order, from the one he names and from what the app learned (`LRN`). If nothing matches, the app asks for it. |
 | PHR-10 | The detail is what is left of the phrase, without "gasté", "compré" or "pagué" at the start. |
 | PHR-11 | What was understood is updated while he types, without connection and without AI. |
 | PHR-12 | Until delivery 4 brings the debts per person: "le presté 30 mil a Caro" adds $30.000 to the category Deuda; "Juan me devolvió 15 mil" subtracts $15.000 there; "le debo 50 mil a Pablo" moved no money yet, so it stays to complete (LOAD-04). |

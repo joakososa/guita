@@ -1,11 +1,12 @@
 // A category of Mes: what it has inside, its expenses, and adjusting its plan (VIEW-04, BUD-04, BUD-05, BUD-16, BUD-17).
 
+import { paymentsIn } from "../rules/credit.js";
 import { groupPaceOf } from "../rules/month.js";
 import { readFigures } from "../rules/phrase.js";
-import { figures, money, today } from "../lib/format.js";
+import { figures, money, shortDay, today } from "../lib/format.js";
 import { html } from "../lib/html.js";
 import { attempt, openSheet, render, show, toast } from "../shell.js";
-import { categoryOf, changeBudget, data, saveItem } from "../store.js";
+import { cardOf, categoryOf, changeBudget, data, saveItem, spanOf } from "../store.js";
 import * as loadView from "./load.js";
 import * as month from "./month.js";
 import { bar, figure, lineRow, notOnPhone, orNothing, row, toPay } from "./pieces.js";
@@ -44,7 +45,7 @@ export function view() {
       </div>`}
     </div>
     ${bar({ color: categoryOf(id)?.color, spent, committed, plan: adjusted, at: pace.expected })}
-    ${pace.expected !== null && html`<p class="meta">Para hoy deberías ir por <b class="num">${money(Math.round(pace.expected / 100) * 100)}</b>.${pace.fast && available >= 0 && html` <b class="pill warn">Vas rápido.</b>`}</p>`}
+    ${pace.expected !== null && html`<p class="meta">Para hoy deberías ir por <b class="num">${money(Math.round(pace.expected / 100) * 100)}</b>${committed > 0 && ", contando lo que falta pagar"}.${pace.fast && available >= 0 && html` <b class="pill warn">Vas rápido.</b>`}</p>`}
     ${inside.length ? insideOf(inside, !endsOn && startedOn) : !endsOn && own(group)}
     ${expenses()}`;
 }
@@ -57,16 +58,30 @@ const insideOf = (lines, startedOn) => html`<h2 class="sec">Sub-categorías</h2>
   ${startedOn && html`<p class="meta">Tocá una para ajustarla.</p>`}
   <ul class="list" id="inside">${lines.map((line) => lineRow(line, { name: nameOf(line), color: categoryOf(id)?.color, startedOn, act: startedOn ? "adjust" : null }))}</ul>`;
 
+/** What goes on a card or repeats and counts this month, paid or not (BUD-22). */
+function toPayThisMonth() {
+  const isCharges = categoryOf(id)?.role === "card_charges";
+  const isMine = ({ kind, categoryId }) => (kind === "charges" ? isCharges : categoryId === id || (id && categoryOf(categoryId)?.parentId === id));
+  const mine = paymentsIn(data.payments, spanOf(month.shown())).flatMap((payment) => payment.lines.filter(isMine).map((line) => ({ line, payment })));
+  const when = ({ paidOn, dueOn }) => (paidOn ? `pagado el ${shortDay(paidOn)}` : dueOn ? `${dueOn < today() ? "venció" : "vence"} el ${shortDay(dueOn)}` : "sin fecha");
+  return mine.length > 0 && html`<h2 class="sec">Tarjetas y recurrentes</h2>
+    <ul class="list" id="to-pay">${mine.map(({ line, payment }) => html`<li class="item"><span>${line.kind === "charges" ? "Impuestos y cargos" : line.detail}<span class="meta">${[
+      line.of > 1 && `Cuota ${line.number} de ${line.of}`,
+      cardOf(payment.cardId)?.name,
+      when(payment),
+    ].filter(Boolean).join(" · ")}</span></span><b class="num">${money(line.pesosCents)}</b></li>`)}</ul>`;
+}
+
 function expenses() {
   const known = month.expenses();
   if (!known) return notOnPhone("Los gastos de ese mes");
   const mine = known.filter(({ categoryId }) => categoryId === id || (id && categoryOf(categoryId)?.parentId === id));
   const isCard = ({ payment }) => payment.method === "card";
   const withCard = mine.filter(isCard);
-  return html`<h2 class="sec">Gastos</h2>
+  return html`${toPayThisMonth()}<h2 class="sec">Gastos</h2>
     <ul class="list" id="expenses">${orNothing(mine.filter((one) => !isCard(one)).map(row), "Todavía no gastaste nada acá.")}</ul>
-    ${withCard.length > 0 && html`<h2 class="sec">Con tarjeta, no cuenta todavía</h2>
-      <p class="meta">Entra en el mes en que pagás el resumen.</p>
+    ${withCard.length > 0 && html`<h2 class="sec">Compraste con tarjeta</h2>
+      <p class="meta">Cada una cuenta en el mes en que la pagás.</p>
       <ul class="list" id="with-card">${withCard.map(row)}</ul>`}`;
 }
 

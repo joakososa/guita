@@ -216,24 +216,26 @@ export function countsOn({ dueOn, paidOn, month }, months) {
 }
 
 /**
- * What a month counts of all that, line by line (BUD-20, BUD-22).
- * @param {Payment[]} payments
- * @param {object} month
- * @param {string} month.from
- * @param {string} month.to the open month ends the day before he is likely to be paid again
- * @param {{ startedOn: string }[]} month.months the ones that had started by then
- * @param {string | null} month.chargesId the category "Cargos de tarjeta"
+ * @typedef {object} Span one of his months
+ * @property {string} from
+ * @property {string} to the open month ends the day before he is likely to be paid again
+ * @property {{ startedOn: string }[]} months the ones that had started by then
  */
-export function countedIn(payments, { from, to, months, chargesId }) {
-  return payments
-    .filter((one) => {
-      const day = countsOn(one, months);
-      return day >= from && day <= to;
-    })
-    .flatMap(({ lines, paidOn }) =>
-      lines.map(({ kind, categoryId, pesosCents }) => ({ categoryId: kind === "charges" ? chargesId : categoryId, pesosCents, paid: paidOn !== null })),
-    );
-}
+/** The payments that count in a month (BUD-20). @template {Pick<Payment, "dueOn" | "paidOn" | "month">} T @param {T[]} payments @param {Span} span */
+export const paymentsIn = (payments, { from, to, months }) =>
+  payments.filter((one) => {
+    const day = countsOn(one, months);
+    return day >= from && day <= to;
+  });
+
+/**
+ * The same, line by line (BUD-22).
+ * @param {Payment[]} payments @param {Span & { chargesId: string | null }} month `chargesId` is the category "Cargos de tarjeta"
+ */
+export const countedIn = (payments, { chargesId, ...span }) =>
+  paymentsIn(payments, span).flatMap(({ lines, paidOn }) =>
+    lines.map(({ kind, categoryId, pesosCents }) => ({ categoryId: kind === "charges" ? chargesId : categoryId, pesosCents, paid: paidOn !== null })),
+  );
 
 const nextDay = (/** @type {string} */ day, count = 1) => new Date(Date.parse(`${day}T00:00:00Z`) + count * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
 

@@ -59,3 +59,4 @@ On the screen (`e2e/credit.spec.ts`, each test with somebody new):
 | CRED-02, CRED-11, CRED-12 (his cards) | CRED-02, CRED-11, CRED-12 he says when a card closes… | The one without dates asks for them; changing the closing day keeps the previous statements |
 | CRED-04 (the day of the dollars) | CRED-04 the dollars cannot be due after the pesos… | It says why, and it is optional |
 | CRED-07, CRED-18 (his rules) | CRED-07, CRED-18 he sets his rules, and sees which months go over his limit | They are kept, and an empty one is no rule |
+| CRED-07, CRED-11, CRED-18 (before saving) | CRED-07, CRED-18, BUD-06 before saving a card purchase… | The warning of the spec with its numbers, when it is due, and what is missing if the card has no dates; it never stops him |

@@ -79,15 +79,39 @@ describe("Database contract (docs/contracts/database.odcs.yaml)", () => {
     it(`${table.physicalName}: indexes match the contract`, async () => {
       // Given the table created by the migrations
       // When its explicitly created indexes and their columns are read
-      const indexes = await rows<{ name: string; origin: string }>(`PRAGMA index_list(${table.physicalName})`);
+      const indexes = await rows<{ name: string; origin: string; unique: number }>(`PRAGMA index_list(${table.physicalName})`);
       const actual = [];
       for (const index of indexes.filter((i) => i.origin === "c")) {
         const cols = await rows<{ seqno: number; name: string }>(`PRAGMA index_info(${index.name})`);
-        actual.push({ name: index.name, columns: cols.sort((a, b) => a.seqno - b.seqno).map((c) => c.name) });
+        actual.push({ name: index.name, columns: cols.sort((a, b) => a.seqno - b.seqno).map((c) => c.name), unique: index.unique === 1 });
       }
       // Then they are the contract's indexes
-      const expected = (custom(table.customProperties, "indexes") as { name: string; columns: string[] }[] | undefined) ?? [];
+      const expected = ((custom(table.customProperties, "indexes") as { name: string; columns: string[]; unique?: boolean }[] | undefined) ?? [])
+        .map((index) => ({ ...index, unique: index.unique ?? false }));
       expect(actual.sort((a, b) => a.name.localeCompare(b.name))).toEqual(expected.sort((a, b) => a.name.localeCompare(b.name)));
+    });
+
+    it(`${table.physicalName}: references to other tables match the contract`, async () => {
+      // Given the table created by the migrations
+      // When its foreign keys are read
+      const keys = await rows<{ from: string; table: string; to: string }>(`PRAGMA foreign_key_list(${table.physicalName})`);
+      // Then they are the contract's references
+      const expected = table.properties.flatMap((p) => {
+        const target = custom(p.customProperties, "references") as string | undefined;
+        return target ? [`${p.name} -> ${target}`] : [];
+      });
+      expect(keys.map((key) => `${key.from} -> ${key.table}.${key.to}`).sort()).toEqual(expected.sort());
+    });
+
+    it(`${table.physicalName}: the database itself refuses any value out of the contract's lists`, async () => {
+      // Given the statement that created the table
+      const [created] = await rows<{ sql: string }>(`SELECT sql FROM sqlite_master WHERE name = '${table.physicalName}'`);
+      // When the columns with a list of values in the contract are looked at
+      for (const property of table.properties.filter((p) => p.enum)) {
+        // Then each one has a CHECK with exactly that list
+        const values = property.enum!.map(({ value }) => `'${value}'`).join(", ");
+        expect(created!.sql).toContain(`CHECK (${property.name} IN (${values}))`);
+      }
     });
   }
 

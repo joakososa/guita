@@ -154,6 +154,19 @@ describe("API contract (docs/contracts/openapi.yaml)", () => {
     expect((await when("PATCH", one, { body: { cardsCents: 0 } })).status).toBe(400);
     expect((await when("PATCH", missing, { body: { version: 1, cardsCents: 0 } })).status).toBe(404);
     await whenRefused([["GET", "/api/budgets"], ["POST", "/api/budgets"], ["GET", one], ["PATCH", one], ["POST", estimates]]);
+    // And the same with another income
+    const incomes = `${one}/incomes`;
+    const income = { id: crypto.randomUUID(), cents: 50_000_000, date: "2027-02-18", detail: "Aguinaldo" };
+    const its = `/api/incomes/${income.id}`;
+    expect((await when("POST", incomes, { body: income })).status).toBe(201);
+    expect((await when("POST", incomes, { body: income })).status).toBe(200);
+    expect((await when("POST", incomes, { body: {} })).status).toBe(400);
+    expect((await when("POST", `${missing}/incomes`, { body: income })).status).toBe(404);
+    expect((await when("PATCH", its, { body: { version: 1, cents: 1 } })).status).toBe(200);
+    expect((await when("PATCH", its, { body: { version: 1, cents: 1 } })).status).toBe(409);
+    expect((await when("PATCH", its, { body: { cents: 1 } })).status).toBe(400);
+    expect((await when("PATCH", `/api/incomes/${crypto.randomUUID()}`, { body: { version: 1, cents: 1 } })).status).toBe(404);
+    await whenRefused([["POST", incomes], ["PATCH", its]]);
   });
 
   it("months, what was learned and downloads: every answer matches the contract", async () => {

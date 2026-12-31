@@ -24,6 +24,8 @@ export interface Category extends Card {
   role: "debt" | "card_charges" | null;
   parentId: string | null;
   keywords: string[];
+  /** False in what is paid all at once (BUD-16). */
+  paced: boolean;
 }
 
 interface Row {
@@ -41,12 +43,13 @@ interface CategoryRow extends Row {
   role: Category["role"];
   parent_id: string | null;
   keywords: string;
+  paced: number;
 }
 
 type Input = Record<string, unknown>;
 
 /** What only categories have. */
-type Extra = Pick<Category, "color" | "parentId" | "keywords">;
+type Extra = Pick<Category, "color" | "parentId" | "keywords" | "paced">;
 
 /** What makes one list different from the other. */
 interface Kind<T extends Card> {
@@ -56,7 +59,7 @@ interface Kind<T extends Card> {
   /** The rest of what is saved, checked: from what he sends and, in a change, how it was. Undefined if nothing changes. */
   extraOf: (session: Session, id: string, input: Input, before: T | null) => Promise<Result<Partial<Extra> | undefined>>;
   /** The columns of that rest. */
-  columnsOf: (item: T) => Record<string, string | null>;
+  columnsOf: (item: T) => Record<string, string | number | null>;
   /** The ones that go with it when it is archived or brought back. */
   insideOf: (session: Session, item: T) => Promise<T[]>;
 }
@@ -77,8 +80,8 @@ const cardFrom = (row: Row): Card => ({
 });
 
 function categoryFrom(row: Row): Category {
-  const { color, parent_color, role, parent_id, keywords } = row as CategoryRow;
-  return { ...cardFrom(row), color: parent_color ?? color, role, parentId: parent_id, keywords: JSON.parse(keywords) as string[] };
+  const { color, parent_color, role, parent_id, keywords, paced } = row as CategoryRow;
+  return { ...cardFrom(row), color: parent_color ?? color, role, parentId: parent_id, keywords: JSON.parse(keywords) as string[], paced: paced === 1 };
 }
 
 export const cards = listOf<Card>({
@@ -95,12 +98,14 @@ export const categories: List<Category> = listOf<Category>({
   select: "SELECT c.*, p.color AS parent_color FROM categories c LEFT JOIN categories p ON p.id = c.parent_id",
   fromRow: categoryFrom,
   extraOf: categoryExtra,
-  columnsOf: ({ color, parentId, keywords }) => ({ color, parent_id: parentId, keywords: JSON.stringify(keywords) }),
+  columnsOf: ({ color, parentId, keywords, paced }) => ({ color, parent_id: parentId, keywords: JSON.stringify(keywords), paced: Number(paced) }),
   insideOf: async (session, { id }) => (await categories.list(session)).filter(({ parentId }) => parentId === id),
 });
 
 async function categoryExtra(session: Session, id: string, input: Input, before: Category | null): Promise<Result<Extra | undefined>> {
-  if (before && [input.color, input.parentId, input.keywords].every((value) => value === undefined)) return { ok: true, value: undefined };
+  if (before && [input.color, input.parentId, input.keywords, input.paced].every((value) => value === undefined)) return { ok: true, value: undefined };
+  const paced = input.paced ?? before?.paced ?? true;
+  if (typeof paced !== "boolean") return invalid("paced must be true or false");
   const all = await categories.list(session);
 
   const parentId = input.parentId === undefined ? (before?.parentId ?? null) : input.parentId;
@@ -120,7 +125,7 @@ async function categoryExtra(session: Session, id: string, input: Input, before:
   if (!keywords) return invalid(`keywords must be up to ${KEYWORDS_MAX} texts, each like a name`);
   const keys = new Set(keywords.map(normalize));
   const taken = input.keywords === undefined ? undefined : all.find((one) => one.id !== id && one.keywords.some((word) => keys.has(normalize(word))));
-  return taken ? conflict(taken) : { ok: true, value: { color, parentId: parent?.id ?? null, keywords } };
+  return taken ? conflict(taken) : { ok: true, value: { color, parentId: parent?.id ?? null, keywords, paced } };
 }
 
 function listOf<T extends Card & Partial<Category>>({ table, select, fromRow, extraOf, columnsOf, insideOf }: Kind<T>): List<T> {

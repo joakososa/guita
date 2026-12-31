@@ -173,7 +173,7 @@ describe("What it learned", () => {
   });
 });
 
-const TABLES = ["users", "categories", "cards", "expenses", "budgets", "estimates", "learned", "downloads", "audit_log"] as const;
+const TABLES = ["users", "categories", "cards", "expenses", "budgets", "incomes", "estimates", "learned", "downloads", "audit_log"] as const;
 
 describe("Downloads", () => {
   it("DWN-01 the file is enough to rebuild everything", async () => {
@@ -193,6 +193,7 @@ describe("Downloads", () => {
     await me.call("POST", `/api/budgets/${budget}/estimates`, { categoryId: amigos, cents: 5 });
     await me.call("PATCH", `/api/budgets/${budget}`, { version: 1, confirmed: true });
     await me.call("POST", `/api/budgets/${budget}/estimates`, { categoryId: amigos, cents: 7, reason: "Algo" });
+    await me.call("POST", `/api/budgets/${budget}/incomes`, { cents: 3, date: "2027-01-15" });
     // And another person with their own
     await save({ categoryId: null }, await newPerson());
     // When he downloads it
@@ -216,7 +217,7 @@ describe("Downloads", () => {
     }
     expect(await read()).toEqual(original);
     expect(original.expenses).toHaveLength(4);
-    expect(original.estimates).toHaveLength(2);
+    expect([original.estimates!.length, original.incomes!.length]).toEqual([2, 1]);
   });
 
   it("DWN-03 it says when the last full download was", async () => {

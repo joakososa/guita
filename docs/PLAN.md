@@ -37,12 +37,13 @@ Goal, not a promise: deliveries 1 and 2 by 2027-01-04, the first payday of the y
 | 10 | Specs and contracts of delivery 2 | Done (#17, 2026-12-31); the contracts go with the code of 12, as in delivery 1 | 3 |
 | 11 | Month rules: spent, left, suggested, where the spending should be by today | Done (#18, 2026-12-31) | 10 |
 | 12 | Database and API: months, estimates, adjustments | In review | 5b, 11 |
-| 12b | The same: other incomes and what was left over (BUD-18, BUD-19), pace off (BUD-16), days of his month (VIEW-08) | To do | 12 |
-| 13 | Screens: Mes, building the month, the bar when loading. **Delivery 2 in use** | To do | 7b, 11, 12b |
+| 12b | The same: other incomes and what was left over (BUD-18, BUD-19), pace off (BUD-16) | In review | 12 |
+| 13 | Screens: building the month and Mes | To do | 7b, 11, 12b |
+| 13b | Días with his months (VIEW-08), the bar when loading (BUD-06). **Delivery 2 in use** | To do | 13 |
 | 14 | Specs and contracts of delivery 3 | To do | 10 |
 | 15 | Card rules: the month each payment falls in, installments, dollars | To do | 11, 14 |
 | 16 | Database and API: cards, recurring expenses, payments, statements | To do | 12, 14 |
-| 17 | Screens: Vence, statement, rules. **Delivery 3 in use** | To do | 13, 15, 16 |
+| 17 | Screens: Vence, statement, rules. **Delivery 3 in use** | To do | 13b, 15, 16 |
 | 18 | Specs and contracts of delivery 4 | To do | 14 |
 | 19 | Debts and splitting an expense | To do | 17, 18 |
 | 20 | Savings goals | To do | 13, 18 |

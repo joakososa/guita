@@ -3,7 +3,7 @@
 openapi: 3.1.0
 info:
   title: guita
-  version: 1.4.0
+  version: 1.5.0
   description: >-
     Private API of the app. Every answer only has rows of whoever is logged in (ADR-0019). Behind Cloudflare Access: the browser or the MCP client
     sends the Access session and Access adds `Cf-Access-Jwt-Assertion`, which the Worker verifies again (ADR-0004,
@@ -287,6 +287,7 @@ paths:
                   required: [version]
                   properties:
                     version: { type: integer }
+                    phrase: { type: string, maxLength: 500, description: Corrected after undoing (LOAD-06) }
                     discarded: { type: boolean, description: "`false` restores it" }
       responses:
         "200":

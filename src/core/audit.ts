@@ -8,8 +8,8 @@ export type Actor = "pwa" | "mcp" | "script";
 export type Operation = "create" | "update" | "delete";
 
 export interface AuditEntry {
-  /** Whose change it was (ADR-0019). Only the template's notes example leaves it out. */
-  userId?: string;
+  /** Whose change it was (ADR-0019). */
+  userId: string;
   changedAt: string;
   actor: Actor;
   operation: Operation;
@@ -36,6 +36,6 @@ export function auditIfChanged(db: D1Database, entry: AuditEntry): D1PreparedSta
       entry.entityId,
       toJson(entry.before),
       toJson(entry.after),
-      entry.userId ?? null,
+      entry.userId,
     );
 }

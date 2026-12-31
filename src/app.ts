@@ -6,8 +6,6 @@ import { downloadEverything, expensesSheet, lastDownload } from "./downloads";
 import { createExpense, findExpenses, monthTotals, updateExpense } from "./expenses";
 import { forget, listLearned } from "./learned";
 import { cards, categories } from "./lists";
-import { handleMcp } from "./mcp";
-import { createNote, listNotes, updateNote } from "./notes";
 import type { Result } from "./result";
 import { openSession } from "./users";
 
@@ -43,17 +41,6 @@ export function createApp(deps: AppDeps) {
     c.header("Cache-Control", "no-store");
   });
   app.use("/api/*", requireAccess<Bindings>(deps.getKeyFor));
-
-  // The MCP connector (docs/specs/mcp.md) is private in the same way: same no-store header (MCP-02) and the same
-  // Access gate (MCP-01). Claude reaches it through Access Managed OAuth, which forwards the same JWT (ADR-0013).
-  app.use("/mcp", async (c, next) => {
-    await next();
-    c.header("Cache-Control", "no-store");
-  });
-  app.use("/mcp", requireAccess<Bindings>(deps.getKeyFor));
-  app.post("/mcp", (c) => handleMcp(c.req.raw, c.env.DB));
-  // Stateless: no SSE stream to open (GET) and no session to close (DELETE) (MCP-04).
-  app.all("/mcp", (c) => c.json({ error: "Method not allowed" }, 405, { Allow: "POST" }));
 
   const reply = (c: { json: (body: unknown, status?: number) => Response }, result: Result<unknown>) => {
     if (result.ok) return c.json(result.value, result.created ? 201 : 200);
@@ -124,20 +111,6 @@ export function createApp(deps: AppDeps) {
       "Content-Disposition": `attachment; filename="guita-gastos-${new Date().toLocaleDateString("en-CA", { timeZone: "America/Argentina/Buenos_Aires" })}.csv"`,
     }),
   );
-
-  app.get("/api/notes", async (c) => c.json(await listNotes(c.env.DB)));
-
-  app.post("/api/notes", async (c) => {
-    const body = await readJson(c.req.raw);
-    if (!body) return c.json({ error: "Body must be a JSON object" }, 400);
-    return reply(c, await createNote(c.env.DB, body, "pwa"));
-  });
-
-  app.patch("/api/notes/:id", async (c) => {
-    const body = await readJson(c.req.raw);
-    if (!body) return c.json({ error: "Body must be a JSON object" }, 400);
-    return reply(c, await updateNote(c.env.DB, c.req.param("id"), body, "pwa"));
-  });
 
   app.all("/api/*", (c) => c.json({ error: "Not found" }, 404));
 

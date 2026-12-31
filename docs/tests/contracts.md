@@ -10,11 +10,7 @@ spec tests are in the other files of this folder.
 | `openapi.yaml` | `test/contract-api.test.ts` | /api/expenses: every answer matches the contract | Saving, listing and changing: right, repeated, wrong, out of date, unknown and refused |
 | `openapi.yaml` | `test/contract-api.test.ts` | months, what was learned and downloads: every answer matches the contract | Same for the totals of a month, what was learned and the two downloads |
 | `openapi.yaml` | `test/contract-api.test.ts` | /api/dollar: every answer matches the contract | With a rate, without one and refused |
-| `openapi.yaml` | `test/contract-api.test.ts` | GET /api/notes: 200, 401, 403 and 500 match the contract | Same for the notes listing |
-| `openapi.yaml` | `test/contract-api.test.ts` | POST /api/notes: 201, 200, 400, 409, 401, 403 and 500 match the contract | Same for creating: new, repeated, conflicting, invalid and refused |
-| `openapi.yaml` | `test/contract-api.test.ts` | PATCH /api/notes/{id}: 200, 400, 404, 409, 401, 403 and 500 match the contract | Same for updating: current, stale and missing version, unknown note, refused |
 | `openapi.yaml` | `test/contract-api.test.ts` | an unknown /api route: 404 and 401 match the contract | Unknown routes answer as documented |
-| `openapi.yaml` | `test/contract-api.test.ts` | /mcp: POST 200, 401, 403, 500 and GET/DELETE 405 match the contract | The connector's HTTP answers match the contract |
 | `openapi.yaml` | `test/contract-api.test.ts` | every documented answer is exercised by a scenario above | The contract documents nothing that the tests do not check |
 | `database.odcs.yaml` | `test/contract-db.test.ts` | the contract is valid ODCS v3.2.0 | The file validates against the official ODCS JSON Schema (`test/schemas/`) |
 | `database.odcs.yaml` | `test/contract-db.test.ts` | the migrations create exactly the tables of the contract | No table is missing from either side |
@@ -36,6 +32,6 @@ The rules the tables of `guita` keep by themselves, whatever the code does, are 
 | ADR-0019 (every row has an owner) | ADR-0019 no row belongs to somebody who does not exist · there is one user per email | |
 | ADR-0021 (what the app learns) | ADR-0021 the same word is learned in one row | What is learned does not pile up |
 
-Checked by hand once (2026-12-13), to see that the tests fail for the right reason: adding a required field to
-`Note`, documenting a status nobody returns, changing the default of `notes.version` and swapping the columns of
-an index each made the matching test fail.
+Checked by hand once in the template (2026-12-13), to see that the tests fail for the right reason: adding a required
+field, documenting a status nobody returns, changing a default and swapping the columns of an index each made the
+matching test fail.

@@ -1,14 +1,13 @@
 # guita
 
 Joaquin's personal finance app: load an expense with a phrase, build the month's budget, and see what is left, what is
-due and whether a purchase is a good idea. Created from the [`ping`](https://github.com/joakososa/ping) template; until
-the first delivery is built it still has the template's notes example (see [docs/PLAN.md](docs/PLAN.md)).
+due and whether a purchase is a good idea. Created from the [`ping`](https://github.com/joakososa/ping) template.
+What is built and what comes next: [docs/PLAN.md](docs/PLAN.md).
 
 ```
 browser / Android PWA ──▶ Cloudflare Access (only Joaquin) ──▶ Worker "guita" ──▶ D1 "guita"
                                                                  ├─ web/      static PWA (no Worker code runs)
-                                                                 ├─ /api/*    JSON API, re-checks the Access JWT
-                                                                 └─ /mcp      MCP connector for Claude
+                                                                 └─ /api/*    JSON API, re-checks the Access JWT
 ```
 
 ## Layout
@@ -16,11 +15,10 @@ browser / Android PWA ──▶ Cloudflare Access (only Joaquin) ──▶ Worke
 | Path | What |
 | --- | --- |
 | `src/core/` | **Template code**, copied as-is into every system: Access JWT verification, audit log |
-| `src/notes.ts` | Data access for this system (shared by the API and the MCP tools) |
-| `src/mcp.ts` | MCP connector: stateless `POST /mcp`, tools `guita_list_notes` and `guita_add_note` (ADR-0013) |
-| `src/app.ts` | Hono app: `/api/*` and `/mcp` routes, `no-store`, Access middleware, static fallback |
+| `src/*.ts` | One file per subject: expenses, categories and cards, what the app learns, the dollar, the downloads |
+| `src/app.ts` | Hono app: `/api/*` routes, `no-store`, Access middleware, static fallback |
 | `src/index.ts` | Worker entry |
-| `web/` | PWA: `index.html`, `app.js`, `styles.css`, `manifest.webmanifest`, `sw.js`, `icons/` |
+| `web/` | PWA: `index.html`, `app.js`, `views/` (one file per screen), `rules/` (the rules, shared with the Worker), `styles.css`, `manifest.webmanifest`, `sw.js`, `icons/` |
 | `migrations/` | D1 migrations (applied on every deploy) |
 | `test/` | Vitest tests that run inside the Workers runtime with a real local D1 |
 
@@ -67,14 +65,8 @@ That is on purpose (fail closed). The tests cover the API with locally signed to
 6. **Checklist after the first deploy:**
    - [ ] `https://guita.joakososa.dev` asks for the Access login, then opens.
    - [ ] Workers & Pages → guita → Settings → Domains & Routes: **workers.dev and Preview URLs disabled**.
-   - [ ] `curl -i https://guita.joakososa.dev/api/notes` without logging in does not return notes.
-   - [ ] Install on Android (Chrome menu → Add to home screen / Install app) and add a note.
+   - [ ] `curl -i https://guita.joakososa.dev/api/expenses` without logging in does not return expenses.
+   - [ ] Install on Android (Chrome menu → Add to home screen / Install app) and load an expense.
    - [ ] A row appears in `audit_log` for every write (D1 console: `SELECT * FROM audit_log ORDER BY id DESC`).
-7. **MCP connector for Claude** (ADR-0013, MCP connector authenticated by Access Managed OAuth):
-   - Zero Trust → Access controls → Applications → `guita` → Edit → **Advanced settings** → turn on **Managed OAuth**
-     (beta). Allowed redirect URIs: `https://claude.ai/api/mcp/auth_callback` and
-     `https://claude.com/api/mcp/auth_callback`. Access token lifetime 15 minutes; grant session duration 30 days.
-     Localhost and loopback clients off. **Save** (the button is at the bottom of the page).
-   - If the zone has Bot Fight Mode, "Block AI bots" or WAF rules, make sure they do not block `guita.joakososa.dev/mcp`.
-   - In Claude (web): Settings → Connectors → Add custom connector → `https://guita.joakososa.dev/mcp` → Connect →
-     Access login. Then run the hand checks at the end of `docs/specs/mcp.md`.
+
+The MCP connector for Claude comes in row 22 of the plan; its setup is in the README of the template.

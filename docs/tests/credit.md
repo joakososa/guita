@@ -1,7 +1,8 @@
 # Tests: cards, instalments and due dates (`docs/specs/credit.md`)
 
 When each payment is due and in which month it counts, in `test/credit.test.ts`, on the pure rules of
-`web/rules/credit.js` (ADR-0016). What is saved comes with row 16 of the plan, and the screens with row 17.
+`web/rules/credit.js` (ADR-0016). What is saved, through the API, is in the second table. The screens come with
+row 17 of the plan.
 
 | Requirement | Test | What it proves |
 | --- | --- | --- |
@@ -23,3 +24,13 @@ When each payment is due and in which month it counts, in `test/credit.test.ts`,
 | CRED-05 (the next months) | CRED-05 how much is due in each one… · CRED-05 if he should have been paid already… | Also when a month is shorter than his payday |
 | CRED-07, CRED-18 (his rules) | CRED-07, CRED-18 the fridge of the spec… · CRED-18 a purchase in one payment… · CRED-07 a small one warns… · CRED-18 an empty rule… · CRED-07 when he edits a purchase… · CRED-11 without the dates… | The numbers of the warning of the spec |
 | What each month counts | CRED-01, BUD-22 what is due in the month… · CRED-19 what was left unpaid… · whatever he pays and when… | Many invented payments: each one is in one month and only one |
+
+What is saved (`test/cards.test.ts`):
+
+| Requirement | Test | What it proves |
+| --- | --- | --- |
+| CRED-02 (closing and due day of each card) | CRED-02 changing them from a month on… · a new card can be added with its dates… · refuses… | A change adds a row and the previous ones stay; one before the last change is refused |
+| CRED-04 (the day of the dollars) | CRED-04 the day of the dollars is optional | It cannot be after the pesos are due |
+| CRED-11 (a card without dates) | CRED-11 a card starts without dates, and he sets them later | |
+| CRED-12 (a card of somebody else) | CRED-12 he says whose card it is, and can take it back · refuses… as a person | |
+| CARD-01, ADR-0005, ADR-0006, ADR-0019 | the rest of its changes keep the dates · dates based on an old version… · the record of changes… · nobody sets the dates of somebody else's card | |

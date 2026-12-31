@@ -34,7 +34,8 @@ plan, with tools of its own.
 Amounts are integer cents with their currency (ADR-0017); totals and instalments are computed, not
 stored (ADR-0018); there is a table of users, and every other row belongs to one of them (ADR-0019). The dollar rate comes from ComparaDólar through the
 Worker, with the last one as fallback (ADR-0020). A month is a row of `budgets` and each estimate a row that is never overwritten; the month of an
-expense comes from its date (ADR-0023). What the app learns is one row per different phrase and word (ADR-0021).
+expense comes from its date (ADR-0023). The dates of a card and the amount of what repeats are one row per change, and a payment
+is a row only when he marks it (ADR-0024). What the app learns is one row per different phrase and word (ADR-0021).
 
 ## Build, test and deploy
 - **CI** (GitHub Actions, every push to any branch, no secrets): typecheck and Vitest inside the Workers runtime

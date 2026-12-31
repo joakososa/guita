@@ -336,14 +336,12 @@ describe("PHR-09 the category", () => {
     ["almacén Don Pepe 14 mil", "food", "learned", "Almacén Don Pepe"],
     ["lo de pepe 14 mil", "food", "learned", "Lo de pepe"],
     ["raqueta 14 mil", "clothes", "learned", "Raqueta"],
-    ["uber 14 mil", "transport", "common", "Uber"],
-    ["farmacia 14 mil", "health", "common", "Farmacia"],
-    ["pizza en casa 14 mil", "takeaway", "common", "Pizza en casa"],
+    ["uber 14 mil", null, null, "Uber"],
     ["cena con amigos 14 mil", "friends", "named", "Cena con amigos"],
   ])("PHR-09 %s", (phrase, categoryId, from, detail) => {
     // Given his categories and what the app learned
     // When the phrase is read
-    // Then the one he names wins, then the learned one, then the common words
+    // Then the one he names wins, then the learned one; no word is his from the start
     expect(read(phrase)).toMatchObject({ categoryId, categoryFrom: from, detail });
   });
 
@@ -367,8 +365,6 @@ describe("PHR-09 the category", () => {
     // When it is read
     // Then the app asks
     expect(read("kiosco 14 mil").categoryId).toBeNull();
-    // And the common words do not propose a category he does not have
-    expect(read("uber 14 mil", { categories: [category("food", "Súper")] }).categoryId).toBeNull();
   });
 });
 

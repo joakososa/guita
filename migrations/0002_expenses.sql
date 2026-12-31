@@ -92,5 +92,5 @@ CREATE TABLE downloads (
 );
 CREATE INDEX downloads_last ON downloads (user_id, downloaded_at);
 
--- Whose change it was. NULL only in the rows of the template's notes example, which goes in row 8 of docs/PLAN.md.
+-- Whose change it was. The app always sets it; SQLite cannot add a required column to a table that exists.
 ALTER TABLE audit_log ADD COLUMN user_id TEXT REFERENCES users (id);

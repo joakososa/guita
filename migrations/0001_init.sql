@@ -1,15 +1,4 @@
--- guita: tables that come from the ping template.
-
-CREATE TABLE notes (
-  id          TEXT PRIMARY KEY,                -- client-generated UUID (makes creation idempotent)
-  text        TEXT NOT NULL,
-  created_at  TEXT NOT NULL,                   -- ISO 8601, UTC
-  updated_at  TEXT NOT NULL,                   -- ISO 8601, UTC
-  version     INTEGER NOT NULL DEFAULT 1,      -- optimistic concurrency: writes must send the version they read
-  deleted_at  TEXT                             -- soft delete; NULL = visible
-);
-
-CREATE INDEX notes_visible ON notes (deleted_at, created_at);
+-- guita: what comes from the ping template.
 
 -- Audit log: one row per successful write, from any actor. Part of the template.
 CREATE TABLE audit_log (

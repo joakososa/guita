@@ -19,7 +19,7 @@ Goal, not a promise: deliveries 1 and 2 by 2027-01-04, the first payday of the y
 | --- | --- | --- | --- |
 | 1 | Rename `ping` to `guita`: configuration, `AGENTS.md`, README, this plan | Done (#1, 2026-12-28) | — |
 | 2 | Cloudflare, by Joaquin: D1 database, Access application (README, Setup 1 and 3); its database id in `wrangler.jsonc` | Created 2026-12-28; the id in review with 3 | — |
-| 3 | Specs of delivery 1 (approved 2026-12-28), ADRs of the technical decisions, design rules | In review | — |
+| 3 | Specs of delivery 1 (approved 2026-12-28), ADRs of the technical decisions, design rules | Done (#2, 2026-12-31) | — |
 | 3b | Database of delivery 1: contract and tables; spec of his cards (CARD-01, approved 2026-12-31) | In review | 3 |
 | 4 | Reading a phrase (amount, currency, date, card, category), with its tests | In review | 3 |
 | 5 | API with its contract: users, categories and cards | In review | 3b |
@@ -29,7 +29,7 @@ Goal, not a promise: deliveries 1 and 2 by 2027-01-04, the first payday of the y
 | 7 | Screens: visual base and Cargar | In review | 5b, 6 |
 | 7b | Screens: Días and Descartados (and the menu Más, where it lives) | In review | 5c, 7 |
 | 7c | Screens: Más (categories, cards, what was learned, downloads) and the categories of the first time | In review | 5c, 7 |
-| 8 | The notes example goes: server, MCP tools, specs; the PWA spec speaks of expenses | To do | 7b, 7c |
+| 8 | The notes example goes: server, MCP tools, specs; the PWA spec speaks of expenses | In review | 7b, 7c |
 | 9 | Workers Builds and secrets, by Joaquin (README, Setup 4 to 6); the app on his phone. **Delivery 1 in use** | To do | 2, 6, 8 |
 | 10 | Specs and contracts of delivery 2 | To do | 3 |
 | 11 | Month rules: spent, left, suggested, where the spending should be by today | To do | 10 |

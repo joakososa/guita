@@ -39,8 +39,9 @@ Goal, not a promise: deliveries 1 and 2 by 2027-01-04, the first payday of the y
 | 12 | Database and API: months, estimates, adjustments | In review | 5b, 11 |
 | 12b | The same: other incomes and what was left over (BUD-18, BUD-19), pace off (BUD-16) | In review | 12 |
 | 13 | Screens: "Cobré", building the month, and Mes with the budget | In review | 7b, 11, 12b |
-| 13a | Mes: inside a category, adjustments, where he spends the most, deviations, past months, other incomes | To do | 13 |
-| 13b | Días with his months (VIEW-08), the bar when loading (BUD-06). **Delivery 2 in use** | To do | 13a |
+| 13a | Mes: inside a category, its expenses, adjusting it | In review | 13 |
+| 13c | Mes: where he spends the most, deviations, past months, other incomes | To do | 13a |
+| 13b | Días with his months (VIEW-08), the bar when loading (BUD-06). **Delivery 2 in use** | To do | 13c |
 | 14 | Specs and contracts of delivery 3 | To do | 10 |
 | 15 | Card rules: the month each payment falls in, installments, dollars | To do | 11, 14 |
 | 16 | Database and API: cards, recurring expenses, payments, statements | To do | 12, 14 |

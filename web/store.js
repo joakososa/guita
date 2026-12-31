@@ -4,7 +4,7 @@
 import { daysOf } from "./rules/days.js";
 import { missingOf, pesosOf } from "./rules/expense.js";
 import { api, read } from "./lib/api.js";
-import { today } from "./lib/format.js";
+import { monthsBetween, today } from "./lib/format.js";
 
 const DATA_KEY = "guita.data";
 const OUTBOX_KEY = "guita.outbox";
@@ -21,7 +21,8 @@ export const data = {
   /** Without the ambiguous ones, as the rules want it. */
   learned: { phrases: {}, words: {} },
   learnedUntil: null,
-  month: "",
+  /** The calendar months whose expenses are on the phone: the current one, and the ones since he was paid. */
+  months: [],
   expenses: [],
   toComplete: [],
   /** His months, from newest to oldest, and the one that is open with its numbers. */
@@ -90,11 +91,17 @@ export const findExpense = (id) => all([...data.toComplete, ...data.expenses]).f
 /** The expenses of a month and its totals: the ones of the server, or the same rule while something was not sent yet.
  * Null if the phone does not have that month. */
 export function monthOf(month, answer) {
-  if (!answer && month !== data.month) return null;
+  if (!answer && !data.months.includes(month)) return null;
   const saved = answer?.expenses ?? data.expenses;
   const expenses = all(saved).filter((expense) => expense.date.startsWith(month)).sort(newestFirst);
   const totals = answer && !expenses.some((expense) => expense.unsent) ? answer.totals : daysOf(expenses);
   return { expenses, totals };
+}
+
+/** The ones from one day to another, or until now; null if the phone does not have them. */
+export function expensesBetween({ from, to }) {
+  if (!monthsBetween(from, to ?? today()).every((month) => data.months.includes(month))) return null;
+  return all(data.expenses).filter(({ date }) => date >= from && (!to || date <= to)).sort(newestFirst);
 }
 
 // ---------- with the server ----------
@@ -119,15 +126,17 @@ export const readMonth = (month) =>
 export const openMonth = () => data.budgets.find(({ confirmedAt }) => confirmedAt);
 export const draftMonth = () => data.budgets.find(({ confirmedAt }) => !confirmedAt);
 
-async function bringBudgets() {
-  data.budgets = await read("/api/budgets");
-  const open = openMonth();
-  data.budget = open ? await read(`/api/budgets/${open.id}`) : null;
+/** His months, the numbers of the open one, and the expenses since it started or since the 1st, whichever is before. */
+async function bringMonth(budgets) {
+  const open = budgets.find(({ confirmedAt }) => confirmedAt);
+  const months = monthsBetween(open?.startedOn ?? today(), today());
+  const [budget, ...expenses] = await Promise.all([open ? read(`/api/budgets/${open.id}`) : null, ...months.map((month) => read(`/api/expenses?month=${month}`))]);
+  Object.assign(data, { budgets, budget, months, expenses: expenses.flat().sort(newestFirst) });
 }
 
 export const readBudgets = () =>
   inTurn(async () => {
-    await bringBudgets();
+    await bringMonth(await read("/api/budgets"));
     writeLocal(DATA_KEY, data);
   });
 
@@ -141,7 +150,12 @@ export const changeBudget = (method, path, body) =>
   inTurn(async () => {
     const { status, data: answer } = await api(method, path, body);
     if (![200, 201, 409].includes(status)) throw new Error(answer?.error ?? `The server could not save: ${status}`);
-    return { ok: status !== 409, current: status === 409 ? answer.current : answer };
+    const current = status === 409 ? answer.current : answer;
+    if (current.id === data.budget?.id) {
+      data.budget = current;
+      writeLocal(DATA_KEY, data);
+    }
+    return { ok: status !== 409, current };
   });
 
 export const readDiscarded = () => inTurn(() => read("/api/expenses?state=discarded"));
@@ -159,14 +173,13 @@ export const noteDownload = () =>
 export const refresh = () =>
   inTurn(async () => {
     await sendWaiting();
-    const month = today().slice(0, 7);
     const since = data.learnedUntil ? `?since=${encodeURIComponent(data.learnedUntil)}` : "";
-    const [categories, cards, learned, expenses, toComplete, dollar, downloads] = await Promise.all(
-      ["categories", "cards", `learned${since}`, `expenses?month=${month}`, "expenses?state=to_complete", "dollar", "downloads"].map((path) => read(`/api/${path}`)),
+    const [categories, cards, learned, budgets, toComplete, dollar, downloads] = await Promise.all(
+      ["categories", "cards", `learned${since}`, "budgets", "expenses?state=to_complete", "dollar", "downloads"].map((path) => read(`/api/${path}`)),
     );
-    Object.assign(data, { categories, cards, month, expenses, toComplete, dollar, lastDownload: downloads.last });
+    Object.assign(data, { categories, cards, toComplete, dollar, lastDownload: downloads.last });
     learn(learned);
-    await bringBudgets();
+    await bringMonth(budgets);
     writeLocal(DATA_KEY, data);
   });
 
@@ -208,7 +221,7 @@ const replace = (item) => setOutbox(outbox.map((other) => (other.id === item.id 
 function keep(expense) {
   const without = (list) => list.filter(({ id }) => id !== expense.id);
   const isIn = !expense.discardedAt;
-  data.expenses = [...(isIn && expense.date.startsWith(data.month) ? [expense] : []), ...without(data.expenses)].sort(newestFirst);
+  data.expenses = [...(isIn && data.months.includes(expense.date.slice(0, 7)) ? [expense] : []), ...without(data.expenses)].sort(newestFirst);
   data.toComplete = [...(isIn && !isComplete(expense) ? [expense] : []), ...without(data.toComplete)].sort(newestFirst);
   writeLocal(DATA_KEY, data);
 }

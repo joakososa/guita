@@ -27,6 +27,7 @@ const SHELL = [
   "/views/build.js",
   "/views/cards.js",
   "/views/categories.js",
+  "/views/category.js",
   "/views/days.js",
   "/views/discarded.js",
   "/views/downloads.js",

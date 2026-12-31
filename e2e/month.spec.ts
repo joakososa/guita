@@ -147,6 +147,8 @@ test("VIEW-04, BUD-05 each category has its bar, how much is left and where it s
   await expect(group(page, "Súper")).toContainText("$200.000 de $300.000");
   await expect(group(page, "Salidas")).toContainText("te pasaste $10.000");
   await expect(group(page, "Súper").locator(".bar u")).toBeVisible();
+  // And above them it says what each part of a bar is, only of the parts that are there
+  await expect(page.locator("#key li")).toHaveText(["lo que gastaste", "lo que te queda", "lo que te pasaste", "donde deberías ir hoy"]);
   // BUD-17: what went to the card does not add up yet, and it says when it will
   await expect(page.locator("#view")).toContainText("Lo que comprás con tarjeta cuenta en el mes en que lo pagás");
 });
@@ -180,6 +182,7 @@ test("BUD-20, BUD-21, BUD-22 what he has to pay with the card is inside each cat
   // Then the two are apart, and what is left has both subtracted
   await expect(group(page, "Salidas")).toContainText("quedan $60.000");
   await expect(group(page, "Salidas")).toContainText("$10.000 de $100.000, y $30.000 a pagar");
+  await expect(page.locator("#key li")).toHaveText(["lo que gastaste", "lo que falta pagar", "lo que te queda", "donde deberías ir hoy"]);
   await expect(page.locator(".hero")).toContainText("usados de $100.000, y $30.000 a pagar");
   await expect(page.locator(".hero")).toContainText("$30.000 en tarjetas");
   await expect(page.locator("#incomes")).toContainText("Ya está adentro de tus categorías");

@@ -40,11 +40,16 @@ export interface CallOptions {
   jwt?: string | null;
   env?: Partial<Bindings>;
   headers?: Record<string, string>;
+  /** What the outside world answers. By default nothing does: the tests never leave the machine. */
+  fetch?: (url: string, init?: RequestInit) => Promise<Response>;
 }
 
 export async function call(method: string, path: string, opts: CallOptions = {}) {
   const k = await keys;
-  const app = createApp({ getKeyFor: () => createLocalJWKSet({ keys: [k.jwk] }) });
+  const app = createApp({
+    getKeyFor: () => createLocalJWKSet({ keys: [k.jwk] }),
+    fetch: opts.fetch ?? (async () => Promise.reject(new Error("No network in the tests"))),
+  });
   const headers = new Headers({ "Content-Type": "application/json" });
   const jwt = opts.jwt === undefined ? await token() : opts.jwt;
   if (jwt) headers.set("Cf-Access-Jwt-Assertion", jwt);

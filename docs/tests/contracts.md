@@ -9,6 +9,7 @@ spec tests are in the other files of this folder.
 | `openapi.yaml` | `test/contract-api.test.ts` | /api/categories and /api/cards: every answer matches the contract | Listing, adding and changing: right, repeated, wrong, out of date, unknown and refused |
 | `openapi.yaml` | `test/contract-api.test.ts` | /api/expenses: every answer matches the contract | Saving, listing and changing: right, repeated, wrong, out of date, unknown and refused |
 | `openapi.yaml` | `test/contract-api.test.ts` | months, what was learned and downloads: every answer matches the contract | Same for the totals of a month, what was learned and the two downloads |
+| `openapi.yaml` | `test/contract-api.test.ts` | /api/dollar: every answer matches the contract | With a rate, without one and refused |
 | `openapi.yaml` | `test/contract-api.test.ts` | GET /api/notes: 200, 401, 403 and 500 match the contract | Same for the notes listing |
 | `openapi.yaml` | `test/contract-api.test.ts` | POST /api/notes: 201, 200, 400, 409, 401, 403 and 500 match the contract | Same for creating: new, repeated, conflicting, invalid and refused |
 | `openapi.yaml` | `test/contract-api.test.ts` | PATCH /api/notes/{id}: 200, 400, 404, 409, 401, 403 and 500 match the contract | Same for updating: current, stale and missing version, unknown note, refused |

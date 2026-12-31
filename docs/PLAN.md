@@ -25,7 +25,7 @@ Goal, not a promise: deliveries 1 and 2 by 2027-01-04, the first payday of the y
 | 5 | API with its contract: users, categories and cards | In review | 3b |
 | 5b | API: expenses and what the app learns from them | In review | 4, 5 |
 | 5c | API: totals per day and month, what was learned (see, forget), downloads | In review | 5b |
-| 6 | Dollar rate (Bancor and Ciudad) | To do | 3 |
+| 6 | Dollar rate (Bancor and Ciudad) | In review | 3b |
 | 7 | Screens: visual base, Cargar, Días, Más | To do | 5c |
 | 8 | The notes example goes | To do | 7 |
 | 9 | Workers Builds and secrets, by Joaquin (README, Setup 4 to 6); the app on his phone. **Delivery 1 in use** | To do | 2, 6, 7, 8 |

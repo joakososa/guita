@@ -22,14 +22,16 @@ Goal, not a promise: deliveries 1 and 2 by 2027-01-04, the first payday of the y
 | 3 | Specs of delivery 1 (approved 2026-12-28), ADRs of the technical decisions, design rules | In review | — |
 | 3b | Database of delivery 1: contract and tables; spec of his cards (CARD-01, approved 2026-12-31) | In review | 3 |
 | 4 | Reading a phrase (amount, currency, date, card, category), with its tests | In review | 3 |
-| 5 | API with its contract: expenses, categories, cards, learned words, download | To do | 3b |
+| 5 | API with its contract: users, categories and cards | In review | 3b |
+| 5b | API: expenses and what the app learns from them | To do | 4, 5 |
+| 5c | API: what was learned (see, forget), downloads | To do | 5b |
 | 6 | Dollar rate (Bancor and Ciudad) | To do | 3 |
-| 7 | Screens: visual base, Cargar, Días, Más | To do | 4, 5 |
+| 7 | Screens: visual base, Cargar, Días, Más | To do | 5c |
 | 8 | The notes example goes | To do | 7 |
 | 9 | Workers Builds and secrets, by Joaquin (README, Setup 4 to 6); the app on his phone. **Delivery 1 in use** | To do | 2, 6, 7, 8 |
 | 10 | Specs and contracts of delivery 2 | To do | 3 |
 | 11 | Month rules: spent, left, suggested, where the spending should be by today | To do | 10 |
-| 12 | Database and API: months, estimates, adjustments | To do | 5, 10 |
+| 12 | Database and API: months, estimates, adjustments | To do | 5b, 10 |
 | 13 | Screens: Mes, building the month, the bar when loading. **Delivery 2 in use** | To do | 7, 11, 12 |
 | 14 | Specs and contracts of delivery 3 | To do | 10 |
 | 15 | Card rules: the month each payment falls in, installments, dollars | To do | 11, 14 |

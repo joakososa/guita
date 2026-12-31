@@ -1,7 +1,7 @@
 // When each payment is due and in which month it counts (docs/specs/credit.md). Given-When-Then. All invented.
 
 import { describe, expect, it } from "vitest";
-import { comingMonths, countedIn, countsOn, installmentsOf, paymentsOf, statementOf, warningsOf } from "../web/rules/credit.js";
+import { comingMonths, countedIn, countsOn, installmentsOf, lateOn, paidBefore, paymentsOf, statementOf, warningsOf } from "../web/rules/credit.js";
 
 const pesos = (amount: number) => amount * 100;
 
@@ -321,5 +321,26 @@ describe("His rules", () => {
 
   it("CRED-11 without the dates of the card, only the limit cannot be known", () => {
     expect(warned(buy("remera", "2027-01-12", 20_000, 2), { dates: [] })).toEqual([{ rule: "large", pesosCents: pesos(80_000) }]);
+  });
+});
+
+describe("what he had not marked when he taps Cobré", () => {
+  const due = (dueOn: string | null, paidOn: string | null = null, month = "2027-01") => ({ dueOn, paidOn, month }) as ReturnType<typeof paymentsOf>[number];
+
+  it("BUD-24 asks about what was due before today and is not marked, also without a day", () => {
+    // Given one that is late, one that is due today, one already paid, and one without a day, which counts in the middle of its month
+    const late = due("2027-01-10");
+    const undated = due(null);
+    const all = [late, due("2027-02-04"), due("2027-01-12", "2027-01-12"), undated, due(null, null, "2027-02")];
+    // Then it asks about the first and about the one without a day of January
+    expect(lateOn(all, "2027-02-04")).toEqual([late, undated]);
+  });
+
+  it("BUD-24 what he says he had paid keeps its day, or the last one of the month that ends if it was from before", () => {
+    const months = { from: "2027-01-04", startsOn: "2027-02-04" };
+    expect(paidBefore(due("2027-01-10"), months)).toBe("2027-01-10");
+    expect(paidBefore(due("2026-12-28"), months)).toBe("2027-02-03");
+    // Before his first month there is nothing to move it to
+    expect(paidBefore(due("2026-12-28"), { ...months, from: null })).toBe("2026-12-28");
   });
 });

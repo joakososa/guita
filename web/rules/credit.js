@@ -28,15 +28,16 @@ import { nameMonth } from "./month.js";
  * @property {string} date
  * @property {{ cents: number, currency: Currency } | null} amount
  * @property {number | null} pesosCents
- * @property {{ method: "account" | "cash" | "card", cardId?: string | null, installments: number }} payment
+ * @property {{ method: "account" | "cash" | "card", cardId?: string | null }} payment
+ * @property {number} installments
  * @property {string | null} [fromMonth] the first statement of the instalments that come from before Guita (CRED-14)
  *
  * @typedef {object} Recurring
  * @property {string} id
  * @property {string | null} detail
  * @property {string | null} categoryId
+ * @property {{ method: "account" | "cash" | "card", cardId?: string | null }} payment
  * @property {Currency} currency
- * @property {string | null} cardId null if it does not go on a card
  * @property {number | null} day when it is due, if it does not go on a card
  * @property {string} fromMonth
  * @property {string | null} untilMonth the last one, if he stopped it
@@ -149,20 +150,21 @@ export function paymentsOf({ cards, expenses, recurring, charges, marks, until, 
     add({ cardId, recurringId: null, month, currency }, { closesOn, dueOn: currency === "USD" ? dollarsOn : dueOn }, line);
   };
 
-  for (const { id, detail, categoryId, date, amount, pesosCents, payment, fromMonth } of expenses) {
+  for (const { id, detail, categoryId, date, amount, pesosCents, payment, installments, fromMonth } of expenses) {
     const dates = payment.cardId ? datesOf.get(payment.cardId) : undefined;
     if (payment.method !== "card" || !payment.cardId || !dates || !amount) continue;
     const first = fromMonth ?? statementOf(date, dates).month;
-    const own = installmentsOf(amount.cents, payment.installments);
-    const inPesos = installmentsOf(pesosCents ?? 0, payment.installments);
+    const own = installmentsOf(amount.cents, installments);
+    const inPesos = installmentsOf(pesosCents ?? 0, installments);
     for (const [index, cents] of own.entries()) {
       const line = { id, detail, categoryId, date, number: index + 1, of: own.length, cents, pesosCents: inPesos[index] ?? 0 };
       addToCard(payment.cardId, addMonths(first, index), amount.currency, { kind: "purchase", ...line });
     }
   }
 
-  for (const { id, detail, categoryId, currency, cardId, day, fromMonth, untilMonth, amounts } of recurring) {
-    if (cardId && !datesOf.has(cardId)) continue;
+  for (const { id, detail, categoryId, currency, payment, day, fromMonth, untilMonth, amounts } of recurring) {
+    const cardId = payment.method === "card" ? (payment.cardId ?? "") : null;
+    if (cardId !== null && !datesOf.has(cardId)) continue;
     for (let month = fromMonth; month <= until && month <= (untilMonth ?? until); month = addMonths(month, 1)) {
       const cents = holdingIn(amounts, month)?.cents ?? 0;
       const pesosCents = pesosOf({ amount: { cents, currency }, rate }) ?? 0;
@@ -268,7 +270,7 @@ export function comingMonths(payments, { startedOn, months, today, count }) {
  * @returns {({ rule: "large", pesosCents: number } | { rule: "limit", months: { month: string, pesosCents: number }[] })[]}
  */
 export function warningsOf(purchase, { rules, payments, dates }) {
-  const { payment, amount, repeats = false } = purchase;
+  const { payment, installments, amount, repeats = false } = purchase;
   if (payment.method !== "card" || !amount) return [];
   const { largeCents, limitCents } = rules;
   /** @type {ReturnType<typeof warningsOf>} */
@@ -277,7 +279,7 @@ export function warningsOf(purchase, { rules, payments, dates }) {
   const isAllowed = (rules.dollars && amount.currency === "USD") || (rules.subscriptions && repeats);
   if (largeCents !== null && !isAllowed && (purchase.pesosCents ?? 0) < largeCents) warnings.push({ rule: "large", pesosCents: largeCents });
 
-  if (limitCents === null || payment.installments < 2 || !payment.cardId || !dates.length) return warnings;
+  if (limitCents === null || installments < 2 || !payment.cardId || !dates.length) return warnings;
   const own = paymentsOf({ cards: [{ id: payment.cardId, dates }], expenses: [purchase], recurring: [], charges: [], marks: [], until: "", rate: null });
   const months = own.map(({ dueOn, pesosCents }) => {
     const month = (dueOn ?? "").slice(0, 7);

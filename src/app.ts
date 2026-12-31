@@ -8,6 +8,7 @@ import { createExpense, findExpenses, monthTotals, updateExpense } from "./expen
 import { addIncome, updateIncome } from "./incomes";
 import { forget, listLearned } from "./learned";
 import { cards, categories } from "./lists";
+import { createRecurring, listRecurring, updateRecurring } from "./recurring";
 import type { Result } from "./result";
 import { openSession } from "./users";
 
@@ -125,6 +126,20 @@ export function createApp(deps: AppDeps) {
     const body = await readJson(c.req.raw);
     if (!body) return c.json({ error: "Body must be a JSON object" }, 400);
     return reply(c, await updateIncome(await session(c), c.req.param("id"), body));
+  });
+
+  app.get("/api/recurring", async (c) => c.json(await listRecurring(await session(c))));
+
+  app.post("/api/recurring", async (c) => {
+    const body = await readJson(c.req.raw);
+    if (!body) return c.json({ error: "Body must be a JSON object" }, 400);
+    return reply(c, await createRecurring(await session(c), body));
+  });
+
+  app.patch("/api/recurring/:id", async (c) => {
+    const body = await readJson(c.req.raw);
+    if (!body) return c.json({ error: "Body must be a JSON object" }, 400);
+    return reply(c, await updateRecurring(await session(c), c.req.param("id"), body));
   });
 
   app.get("/api/dollar", async (c) => c.json(await currentDollar(c.env.DB, deps.fetch ?? ((url, init) => fetch(url, init)))));

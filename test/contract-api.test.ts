@@ -169,6 +169,27 @@ describe("API contract (docs/contracts/openapi.yaml)", () => {
     await whenRefused([["POST", incomes], ["PATCH", its]]);
   });
 
+  it("/api/recurring: every answer matches the contract", async () => {
+    // Given a category and a card
+    const [categoryId, cardId, id] = [crypto.randomUUID(), crypto.randomUUID(), crypto.randomUUID()];
+    await call("POST", "/api/categories", { body: { id: categoryId, name: `Prueba ${categoryId.slice(0, 8)}`, color: "#2f6fde" } });
+    await call("POST", "/api/cards", { body: { id: cardId, name: `Prueba ${cardId.slice(0, 8)}` } });
+    const body = { id, detail: "Música", categoryId, payment: { method: "card", cardId }, currency: "USD", fromMonth: "2027-01", cents: 1_000 };
+    const one = `/api/recurring/${id}`;
+    // When it is added, repeated, listed, changed or sent wrong, with and without a session
+    // Then each answer matches the contract
+    expect((await when("POST", "/api/recurring", { body })).status).toBe(201);
+    expect((await when("POST", "/api/recurring", { body })).status).toBe(200);
+    expect((await when("POST", "/api/recurring", { body: { ...body, cents: 1 } })).status).toBe(409);
+    expect((await when("POST", "/api/recurring", { body: {} })).status).toBe(400);
+    expect((await when("GET", "/api/recurring")).status).toBe(200);
+    expect((await when("PATCH", one, { body: { version: 1, untilMonth: "2027-03", amount: { from: "2027-02", cents: 2 } } })).status).toBe(200);
+    expect((await when("PATCH", one, { body: { version: 1, untilMonth: null } })).status).toBe(409);
+    expect((await when("PATCH", one, { body: { untilMonth: null } })).status).toBe(400);
+    expect((await when("PATCH", `/api/recurring/${crypto.randomUUID()}`, { body: { version: 1, untilMonth: null } })).status).toBe(404);
+    await whenRefused([["GET", "/api/recurring"], ["POST", "/api/recurring"], ["PATCH", one]]);
+  });
+
   it("months, what was learned and downloads: every answer matches the contract", async () => {
     // Given an expense that taught something
     const category = crypto.randomUUID();

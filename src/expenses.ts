@@ -27,6 +27,8 @@ interface Data {
   date: string;
   payment: { method: "account" | "cash" } | { method: "card"; cardId: string | null };
   installments: number;
+  /** YYYY-MM: the first statement of the instalments that come from before Guita (CRED-14). */
+  fromMonth: string | null;
 }
 
 export interface Expense extends Data {
@@ -56,6 +58,7 @@ interface Row {
   payment_method: (typeof METHODS)[number];
   card_id: string | null;
   installments: number;
+  from_month: string | null;
   loaded_at: string;
   created_at: string;
   updated_at: string;
@@ -75,6 +78,7 @@ const fromRow = (row: Row): Expense => ({
   date: row.spent_on,
   payment: row.payment_method === "card" ? { method: "card", cardId: row.card_id } : { method: row.payment_method },
   installments: row.installments,
+  fromMonth: row.from_month,
   loadedAt: row.loaded_at,
   createdAt: row.created_at,
   updatedAt: row.updated_at,
@@ -98,6 +102,7 @@ const toColumns = (expense: Expense) => ({
   payment_method: expense.payment.method,
   card_id: expense.payment.method === "card" ? expense.payment.cardId : null,
   installments: expense.installments,
+  from_month: expense.fromMonth,
   updated_at: expense.updatedAt,
   discarded_at: expense.discardedAt,
 });
@@ -171,6 +176,7 @@ export async function createExpense(session: Session, input: Record<string, unkn
     date: "",
     payment: { method: "account" },
     installments: 1,
+    fromMonth: null,
   });
   if (!read.ok) return read;
 
@@ -200,7 +206,7 @@ export async function createExpense(session: Session, input: Record<string, unkn
   return existing.phrase === expense.phrase && existing.loadedAt === expense.loadedAt ? { ok: true, value: existing } : conflict(existing);
 }
 
-const CHANGEABLE = ["phrase", "kind", "detail", "amount", "rate", "categoryId", "date", "payment", "installments", "discarded"];
+const CHANGEABLE = ["phrase", "kind", "detail", "amount", "rate", "categoryId", "date", "payment", "installments", "fromMonth", "discarded"];
 
 /** Changes what is sent and leaves the rest; `discarded` discards or restores (MOV-02). */
 export async function updateExpense(session: Session, id: string, input: Record<string, unknown>): Promise<Result<Expense>> {
@@ -295,6 +301,8 @@ async function readData({ db, userId }: Session, input: Record<string, unknown>,
 
   const installments = withCard ? pick("installments") : 1;
   if (!isInteger(installments, 99) || installments < 1) return invalid("installments must be between 1 and 99");
+  const fromMonth = withCard ? pick("fromMonth") : null;
+  if (fromMonth !== null && !isMonth(fromMonth)) return invalid("fromMonth must be null or like 2027-01");
 
   // Another person's category or card is the same as one that does not exist (ADR-0019).
   const categoryId = pick("categoryId");
@@ -316,6 +324,7 @@ async function readData({ db, userId }: Session, input: Record<string, unknown>,
     date,
     payment: payment.method === "card" ? { method: "card", cardId: cardId as string | null } : { method: payment.method },
     installments,
+    fromMonth,
   };
   if (!Number.isSafeInteger(pesosOf(data) ?? 0)) return invalid("the amount is too large");
   return { ok: true, data, isDebt: category?.role === "debt" };

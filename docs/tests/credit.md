@@ -25,7 +25,7 @@ row 17 of the plan.
 | CRED-07, CRED-18 (his rules) | CRED-07, CRED-18 the fridge of the spec… · CRED-18 a purchase in one payment… · CRED-07 a small one warns… · CRED-18 an empty rule… · CRED-07 when he edits a purchase… · CRED-11 without the dates… | The numbers of the warning of the spec |
 | What each month counts | CRED-01, BUD-22 what is due in the month… · CRED-19 what was left unpaid… · whatever he pays and when… | Many invented payments: each one is in one month and only one |
 
-What is saved (`test/cards.test.ts`):
+What is saved (`test/cards.test.ts` and, from CRED-03 on, `test/recurring.test.ts`):
 
 | Requirement | Test | What it proves |
 | --- | --- | --- |
@@ -34,3 +34,8 @@ What is saved (`test/cards.test.ts`):
 | CRED-11 (a card without dates) | CRED-11 a card starts without dates, and he sets them later | |
 | CRED-12 (a card of somebody else) | CRED-12 he says whose card it is, and can take it back · refuses… as a person | |
 | CARD-01, ADR-0005, ADR-0006, ADR-0019 | the rest of its changes keep the dates · dates based on an old version… · the record of changes… · nobody sets the dates of somebody else's card | |
+| CRED-03 (recurring expenses) | CRED-03 a new amount holds from its month on… · he stops it, and can bring it back · he changes its name, its category or its day… · refuses… | The previous months keep their amount |
+| CRED-04 (one on a card is due with the statement) | CRED-04 one on a card has no day of its own… | |
+| CRED-14 (instalments from before Guita) | CRED-14 it keeps the first statement he said… · without a card it has none… · it is not an expense of the day he loads it | |
+| CRED-16 (he creates them) | CRED-03, CRED-16 he adds one from the account and one on a card | |
+| ADR-0005, ADR-0006, ADR-0007, ADR-0019 | sending it again… · a change based on an old version… · every change is recorded · nobody sees or changes… | |

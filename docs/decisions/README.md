@@ -27,3 +27,4 @@ One file per decision: `ADR-NNNN-<title>.md`. Status starts as **Proposed**; Joa
 | [0019](ADR-0019-users-table-and-owner-of-every-row.md) | Accepted (2026-12-30) | A `users` table with id and email; every other table has a `user_id` from the first migration, set by the server |
 | [0020](ADR-0020-dollar-rate-with-last-known-fallback.md) | Accepted (2026-12-27) | The server asks ComparaDólar for the rate; if it fails, the last one with its date, or by hand |
 | [0021](ADR-0021-learned-phrases-and-words.md) | Accepted (2026-12-30) | What is learned is one row per different phrase and word, never combinations; limits so it does not grow without control |
+| [0022](ADR-0022-subcategories-and-key-words-in-the-categories-table.md) | Proposed (2026-12-31) | A sub-category is a row of `categories` with `parent_id`, one level, with the colour of its category; his key words are a list in the same row |

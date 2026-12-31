@@ -170,6 +170,44 @@ describe("API contract (docs/contracts/openapi.yaml)", () => {
     await whenRefused([["GET", "/api/expenses?month=2027-01"], ["POST", "/api/expenses"], ["PATCH", one]]);
   });
 
+  it("months, what was learned and downloads: every answer matches the contract", async () => {
+    // Given an expense that taught something
+    const category = crypto.randomUUID();
+    await call("POST", "/api/categories", { body: { id: category, name: `Prueba ${category.slice(0, 8)}`, color: "#2f6fde" } });
+    await call("POST", "/api/expenses", {
+      body: {
+        phrase: "14 mil pollo",
+        detail: "Pollo",
+        amount: { cents: 1_400_000, currency: "ARS" },
+        categoryId: category,
+        date: "2027-02-15",
+        loadedAt: "2027-02-15T12:00:00.000Z",
+      },
+    });
+    // When each one is asked for, right and wrong, with and without a session
+    // Then each answer matches the contract
+    expect((await when("GET", "/api/months/2027-02")).status).toBe(200);
+    expect((await when("GET", "/api/months/febrero")).status).toBe(400);
+    const learned = await when("GET", "/api/learned");
+    expect(learned.status).toBe(200);
+    expect((await when("GET", "/api/learned?since=ayer")).status).toBe(400);
+    const one = `/api/learned/${learned.body[0].id}`;
+    expect((await when("PATCH", one, { body: { forgotten: true } })).status).toBe(200);
+    expect((await when("PATCH", one, { body: { forgotten: false } })).status).toBe(400);
+    expect((await when("PATCH", `/api/learned/${crypto.randomUUID()}`, { body: { forgotten: true } })).status).toBe(404);
+    expect((await when("GET", "/api/downloads")).status).toBe(200);
+    expect((await when("POST", "/api/downloads")).status).toBe(200);
+    expect((await when("GET", "/api/expenses.csv")).status).toBe(200);
+    await whenRefused([
+      ["GET", "/api/months/2027-02"],
+      ["GET", "/api/learned"],
+      ["PATCH", one],
+      ["GET", "/api/downloads"],
+      ["POST", "/api/downloads"],
+      ["GET", "/api/expenses.csv"],
+    ]);
+  });
+
   it("an unknown /api route: 404 and 401 match the contract", async () => {
     // Given a route that does not exist
     // When it is called with and without a session

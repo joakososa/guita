@@ -110,8 +110,9 @@ Commits in a PR follow that order (tests commit, then implementation commit) whe
 
 - **His real finances never enter this repo**, nor a PR, an issue, a test or a log: amounts, people, cards, places
   or phrases. They live only in the D1 database. Test data and screenshots are always invented.
-- **This repo is private** and stays private. GitHub does not enforce the rules of `main` here (that needs GitHub
-  Pro), so "never push to `main`" depends on whoever works in the repo. The gitleaks scan runs in CI (ADR-0012).
+- **This repo is public** (Joaquin, 2026-12-31), like `ping` and `libreta`: anything pushed to any branch, and every CI
+  log, can be read by anyone and stays in the history. Secret scanning and push protection are on, and the gitleaks
+  scan runs in CI (ADR-0012). `main` only accepts pull requests with CI green.
 - **No paid inference API.** The app works in full without AI. Claude takes part only through the MCP connector, with
   Joaquin's subscription, and it must be possible to replace it with another assistant.
 - **No delete endpoints or tools** (soft delete only, ADR-0006). **No tool that runs free-form SQL.**

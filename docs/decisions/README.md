@@ -21,3 +21,9 @@ One file per decision: `ADR-NNNN-<title>.md`. Status starts as **Proposed**; Joa
 | [0013](ADR-0013-mcp-connector-with-access-managed-oauth.md) | Accepted (2026-11-29) | MCP connector at stateless `POST /mcp`, authenticated by Access Managed OAuth on the same Access app; the Worker re-checks the same JWT |
 | [0014](ADR-0014-sdd-working-template.md) | Accepted (2026-12-13) | `AGENTS.md` from Joaquin's SDD template; specs are functional only, implementation goes in ADRs; OpenAPI and ODCS contracts with contract tests; plan and architecture in their own files |
 | [0015](ADR-0015-implementation-details-out-of-the-specs.md) | Accepted (2026-12-14) | `ping`'s specs rewritten as functional requirements (same ids and behavior); where each removed implementation detail lives now (contracts, ADRs) |
+| [0016](ADR-0016-money-rules-in-one-shared-module.md) | Accepted (2026-12-27) | The money rules are pure functions in plain JavaScript, the same files for the phone and the server; the server has the last word |
+| [0017](ADR-0017-amounts-in-cents-with-currency.md) | Accepted (2026-12-27) | Amounts are integer cents with their currency; dollars keep the rate, their value in pesos and the real pesos paid |
+| [0018](ADR-0018-computed-totals-and-values-from-a-month.md) | Accepted (2026-12-27) | Totals and instalments are computed, not stored; values that change hold from a month on |
+| [0019](ADR-0019-users-table-and-owner-of-every-row.md) | Accepted (2026-12-30) | A `users` table with id and email; every other table has a `user_id` from the first migration, set by the server |
+| [0020](ADR-0020-dollar-rate-with-last-known-fallback.md) | Accepted (2026-12-27) | The server asks ComparaDólar for the rate; if it fails, the last one with its date, or by hand |
+| [0021](ADR-0021-learned-phrases-and-words.md) | Accepted (2026-12-30) | What is learned is one row per different phrase and word, never combinations; limits so it does not grow without control |

@@ -20,6 +20,7 @@ Claude (connector)    ──▶ Access Managed OAuth            ──┤   ├�
 | MCP connector | Worker, stateless Streamable HTTP at `POST /mcp`, tools over the same data layer as the API | `src/mcp.ts` | ADR-0013 |
 | Audit log | Same D1 batch as each write; actor `pwa` or `mcp` | `src/core/audit.ts` | ADR-0006 |
 | Database | D1 (SQLite), migrations applied on every deploy | `migrations/` | ADR-0003, ADR-0006 |
+| Money rules (from row 4 of the plan) | The same plain JavaScript files in the page and in the Worker, no network nor storage | `web/rules/` | ADR-0016 |
 | PWA | Static assets served by Cloudflare without running the Worker; plain HTML/CSS/JS, service worker caches the shell, never `/api/*` | `web/` | ADR-0003, ADR-0009 |
 
 ## Stack
@@ -32,6 +33,11 @@ Created from `ping`; `src/core/` was copied from it, not shared as a package (AD
 Worker, D1 database and Access application. The notes example (`src/notes.ts` and its tools) goes when the expenses
 replace it.
 
+## Data
+From row 5 of the plan. Amounts are integer cents with their currency (ADR-0017); totals and instalments are computed, not
+stored (ADR-0018); there is a table of users, and every other row belongs to one of them (ADR-0019). The dollar rate comes from ComparaDólar through the
+Worker, with the last one as fallback (ADR-0020). What the app learns is one row per different phrase and word (ADR-0021).
+
 ## Build, test and deploy
 - **CI** (GitHub Actions, every push to any branch, no secrets): typecheck and Vitest inside the Workers runtime
   with a real local D1 (ADR-0003); PWA browser tests with Playwright against a test-only Worker that plays Access
@@ -40,6 +46,6 @@ replace it.
   `workers_dev` and `preview_urls` off, so the custom domain behind Access is the only entry (ADR-0008).
 
 ## Docs
-Working method: [`AGENTS.md`](../AGENTS.md) (ADR-0014). Contracts: [`contracts/openapi.yaml`](contracts/openapi.yaml)
+Design rules of the screens: [`design.md`](design.md). Working method: [`AGENTS.md`](../AGENTS.md) (ADR-0014). Contracts: [`contracts/openapi.yaml`](contracts/openapi.yaml)
 (HTTP API and MCP endpoint) and [`contracts/database.odcs.yaml`](contracts/database.odcs.yaml) (D1 schema), each
 checked by a contract test (`test/contract-*.test.ts`).

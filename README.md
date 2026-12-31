@@ -44,10 +44,11 @@ That is on purpose (fail closed). The tests cover the API with locally signed to
 
 ## Setup (once, in Joaquin's personal Cloudflare account)
 
-1. **D1:** Storage & databases → D1 → Create database, name `guita`. Its **Database ID** (not a secret) goes in
-   `wrangler.jsonc` in place of the zeros, through a PR.
+1. **D1** (done 2026-12-28): Storage & databases → D1 → Create database, name `guita`. Its **Database ID** (not a
+   secret) goes in
+   `wrangler.jsonc`, through a PR.
 2. **Team domain:** `joakososa.cloudflareaccess.com` (done; in `wrangler.jsonc` as `vars.TEAM_DOMAIN`).
-3. **Access application** (first, so the domain is protected from the moment it exists): Zero Trust → Access →
+3. **Access application** (done 2026-12-28; it goes first, so the domain is protected from the moment it exists): Zero Trust → Access →
    Applications → Add → Self-hosted, domain `guita.joakososa.dev`. Policy: Allow, include Emails = Joaquin's email.
    Session duration: 1 month. Copy the **Application Audience (AUD) tag**.
 4. **Deploy on merge (Workers Builds):** Workers & Pages → Create → Import a repository → `joakososa/guita`.

@@ -21,8 +21,7 @@
     {
       "binding": "DB",
       "database_name": "guita",
-      // Placeholder until the database exists (row 2 of docs/PLAN.md): a deploy fails instead of using another one.
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      "database_id": "9f87c13a-6676-4726-987b-e4da132d3117",
       "migrations_dir": "migrations"
     }
   ],

@@ -124,6 +124,38 @@ describe("API contract (docs/contracts/openapi.yaml)", () => {
     await whenRefused([["GET", "/api/expenses?month=2027-01"], ["POST", "/api/expenses"], ["PATCH", one]]);
   });
 
+  it("/api/budgets: every answer matches the contract", async () => {
+    // Given a category, and a month being built after another one
+    const categoryId = crypto.randomUUID();
+    await call("POST", "/api/categories", { body: { id: categoryId, name: `Prueba ${categoryId.slice(0, 8)}`, color: "#2f6fde" } });
+    const [first, id] = [crypto.randomUUID(), crypto.randomUUID()];
+    await call("POST", "/api/budgets", { body: { id: first, startedOn: "2027-01-04", salaryCents: 100_000_000 } });
+    await call("PATCH", `/api/budgets/${first}`, { body: { version: 1, confirmed: true } });
+    const body = { id, startedOn: "2027-02-04", salaryCents: 100_000_000 };
+    const one = `/api/budgets/${id}`;
+    const estimates = `${one}/estimates`;
+    const estimate = { id: crypto.randomUUID(), categoryId, cents: 5_000_000 };
+    const missing = `/api/budgets/${crypto.randomUUID()}`;
+    // When it is created, repeated, listed, changed or sent wrong, with and without a session
+    // Then each answer matches the contract
+    expect((await when("POST", "/api/budgets", { body })).status).toBe(201);
+    expect((await when("POST", "/api/budgets", { body })).status).toBe(200);
+    expect((await when("POST", "/api/budgets", { body: { ...body, id: undefined, startedOn: "2027-03-04" } })).status).toBe(409);
+    expect((await when("POST", "/api/budgets", { body: {} })).status).toBe(400);
+    expect((await when("POST", estimates, { body: estimate })).status).toBe(201);
+    expect((await when("POST", estimates, { body: estimate })).status).toBe(200);
+    expect((await when("POST", estimates, { body: {} })).status).toBe(400);
+    expect((await when("POST", `${missing}/estimates`, { body: estimate })).status).toBe(404);
+    expect((await when("GET", "/api/budgets")).status).toBe(200);
+    expect((await when("GET", one)).status).toBe(200);
+    expect((await when("GET", missing)).status).toBe(404);
+    expect((await when("PATCH", one, { body: { version: 1, confirmed: true } })).status).toBe(200);
+    expect((await when("PATCH", one, { body: { version: 1, cardsCents: 0 } })).status).toBe(409);
+    expect((await when("PATCH", one, { body: { cardsCents: 0 } })).status).toBe(400);
+    expect((await when("PATCH", missing, { body: { version: 1, cardsCents: 0 } })).status).toBe(404);
+    await whenRefused([["GET", "/api/budgets"], ["POST", "/api/budgets"], ["GET", one], ["PATCH", one], ["POST", estimates]]);
+  });
+
   it("months, what was learned and downloads: every answer matches the contract", async () => {
     // Given an expense that taught something
     const category = crypto.randomUUID();

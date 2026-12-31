@@ -8,10 +8,10 @@ import { asSomebodyNew as test, open } from "./screen";
 const ago = (days: number) => new Date(Date.now() - days * 86_400_000).toLocaleDateString("sv-SE", { timeZone: "America/Argentina/Buenos_Aires" });
 const pesos = (amount: number) => amount * 100;
 
-async function ok(answer: ReturnType<APIRequestContext["post"]>) {
+async function ok(answer: ReturnType<APIRequestContext["post"]>): Promise<{ id: string }> {
   const res = await answer;
   expect(res.ok(), await res.text()).toBe(true);
-  return res.json();
+  return res.json() as Promise<{ id: string }>;
 }
 let ids: { outings: string; dates: string; friends: string; market: string };
 test.beforeEach(async ({ request }) => {
@@ -116,8 +116,8 @@ test("BUD-07, BUD-08 while he builds it he can correct the day, and leave it", a
   await page.getByRole("button", { name: "Armar el mes" }).click();
   await expect(page.getByLabel("Súper", { exact: true })).toHaveValue("5.000");
   // When he says that he was paid three days ago
-  await page.getByLabel("¿Qué día?").fill(ago(3));
-  await page.getByLabel("¿Qué día?").blur();
+  await page.getByRole("textbox", { name: "¿Qué día?" }).fill(ago(3));
+  await page.getByRole("textbox", { name: "¿Qué día?" }).blur();
   // Then the expense is no longer of the previous month
   await expect(page.locator("#lines li", { hasText: "Súper" })).toContainText("gastaste $0");
   // And if he had not been paid, he takes it out and the month goes on; and he can undo that too

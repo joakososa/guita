@@ -1,7 +1,7 @@
 // Días: the expenses of each day of a month (DAY-01 to DAY-05).
 
 import { addUp } from "../rules/categories.js";
-import { capital, dayName, daysIn, money, monthName, monthsUntil, today } from "../lib/format.js";
+import { capital, dayName, daysIn, money, monthName, monthsUntil, shortDay, today } from "../lib/format.js";
 import { html } from "../lib/html.js";
 import { categoryOf, data, monthOf, readMonth } from "../store.js";
 import { loadScreen, render } from "../shell.js";
@@ -27,7 +27,6 @@ export async function load() {
 
 const shown = () => monthOf(month(), answer?.month === month() ? answer : null);
 const count = (n) => `${n} ${n === 1 ? "movimiento" : "movimientos"}`;
-const shortDay = (day) => `${Number(day.slice(8))}/${Number(day.slice(5, 7))}`;
 
 export const corner = () => html`<select id="month" aria-label="Mes">${monthsUntil(today().slice(0, 7), MONTHS_BACK).map(
   (one) => html`<option value="${one}" ${one === month() && "selected"}>${capital(monthName(one))} ${one.slice(0, 4)}</option>`,

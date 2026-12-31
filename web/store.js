@@ -24,6 +24,9 @@ export const data = {
   month: "",
   expenses: [],
   toComplete: [],
+  /** His months, from newest to oldest, and the one that is open with its numbers. */
+  budgets: [],
+  budget: null,
   /** The last full download, or null (DWN-03). */
   lastDownload: null,
   dollar: { rate: null, outdated: true },
@@ -110,6 +113,37 @@ export const readMonth = (month) =>
     return { expenses, totals };
   });
 
+// ---------- his months ----------
+
+/** The one that is open: the last one he started. */
+export const openMonth = () => data.budgets.find(({ confirmedAt }) => confirmedAt);
+export const draftMonth = () => data.budgets.find(({ confirmedAt }) => !confirmedAt);
+
+async function bringBudgets() {
+  data.budgets = await read("/api/budgets");
+  const open = openMonth();
+  data.budget = open ? await read(`/api/budgets/${open.id}`) : null;
+}
+
+export const readBudgets = () =>
+  inTurn(async () => {
+    await bringBudgets();
+    writeLocal(DATA_KEY, data);
+  });
+
+export const readBudget = (id) => inTurn(() => read(`/api/budgets/${id}`));
+
+/**
+ * Any change to a month: every one answers with the month and its new numbers.
+ * @returns {Promise<{ ok: boolean, current: any }>} `current` is how it is now, also if it changed somewhere else
+ */
+export const changeBudget = (method, path, body) =>
+  inTurn(async () => {
+    const { status, data: answer } = await api(method, path, body);
+    if (![200, 201, 409].includes(status)) throw new Error(answer?.error ?? `The server could not save: ${status}`);
+    return { ok: status !== 409, current: status === 409 ? answer.current : answer };
+  });
+
 export const readDiscarded = () => inTurn(() => read("/api/expenses?state=discarded"));
 
 /** Everything learned, with its ids: on the phone there is only what the rules need. */
@@ -132,6 +166,7 @@ export const refresh = () =>
     );
     Object.assign(data, { categories, cards, month, expenses, toComplete, dollar, lastDownload: downloads.last });
     learn(learned);
+    await bringBudgets();
     writeLocal(DATA_KEY, data);
   });
 

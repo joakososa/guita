@@ -4,6 +4,7 @@
 import * as categories from "./views/categories.js";
 import * as days from "./views/days.js";
 import * as load from "./views/load.js";
+import * as month from "./views/month.js";
 import * as more from "./views/more.js";
 import { clearNotice, handleError, isBusy, loadScreen, render, show, start } from "./shell.js";
 import { refresh } from "./store.js";
@@ -27,6 +28,7 @@ async function bringUpToDate() {
 start({
   tabs: [
     { key: load.key, label: "Cargar", icon: "M12 5v14M5 12h14", screen: load },
+    { key: month.key, label: "Mes", icon: "M4 7h16M4 12h10M4 17h13", screen: month },
     { key: days.key, label: "Días", icon: "M4 6h16v14H4zM4 10h16M8 3v4M16 3v4", screen: days },
   ],
   more,

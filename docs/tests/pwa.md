@@ -6,7 +6,7 @@ every push against the test-only server `e2e/worker.ts`, which runs the real app
 
 | Requirement | Test | What it proves |
 | --- | --- | --- |
-| PWA-01: installable on Android | `PWA-01 has what Chrome needs to offer installing it` | Manifest has name, `standalone`, 192/512 and maskable icons that load, and the service worker registers |
+| PWA-01: installable on Android | `PWA-01 has what Chrome needs to offer installing it` | Manifest has name, `standalone`, 192/512 and maskable icons, every icon of the manifest, the tab and the iPhone exists and is an image, and the service worker registers |
 | PWA-02: last known expenses at once, then refresh | `PWA-02 shows what it last knew at once, then refreshes` | With the server's list held back, a reload still shows the expense saved on the device |
 | PWA-03: refresh when coming back to the front | `PWA-03 refreshes when the app comes back to the front` | An expense loaded elsewhere appears when the app becomes visible again |
 | PWA-04: new expense at once, marked until confirmed | `PWA-04 shows a new expense at once, marked until the server confirms` | The expense shows "sin enviar" while the server is held back, and the mark goes away after |

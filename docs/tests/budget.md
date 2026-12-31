@@ -11,8 +11,8 @@ in `test/budgets.test.ts` and `test/incomes.test.ts` (second table). What he see
 | BUD-11 (the category is the sum) | BUD-05, BUD-11 each sub-category has its numbers… | |
 | | BUD-11 whatever he spends and plans, the categories add up to everything | 200 invented months: nothing is lost nor counted twice |
 | BUD-12 (without detail) | BUD-12 what goes straight to a category with sub-categories… · BUD-12 without an expense nor an estimate there… | The line apart, and when it is not there |
-| BUD-03 (left to share out) | BUD-03, BUD-13, BUD-14 what is left to share out is the example of the spec · BUD-03 it goes below zero… | $310.000; the limit is exactly zero |
-| BUD-13 (cards by hand), BUD-14 (savings) | the first one of BUD-03 | Both are subtracted |
+| BUD-03 (left to share out) | BUD-03, BUD-14 what is left to share out is the example of the spec · BUD-03 it goes below zero… | $460.000; the limit is exactly zero |
+| BUD-14 (savings) | the first one of BUD-03 | They are subtracted |
 | BUD-04 (adjusting, from now on) | BUD-04, BUD-05 an adjustment changes the adjusted plan… · BUD-04 an adjustment from now on is what it suggests… | The original plan stays; only "from now on" reaches the next month |
 | BUD-05 (original, adjusted, spent, available) | the ones of BUD-04 and BUD-11 · BUD-05 what has no category yet… | |
 | BUD-15 (by this point of the month) | BUD-15 half way through… · BUD-15 it is fast only when… · BUD-15 on … he should have spent… · BUD-15 a month that starts on the 31st… | The day it is counts; the 10% is exact; if he is paid late it does not go over the estimate |
@@ -23,7 +23,6 @@ in `test/budgets.test.ts` and `test/incomes.test.ts` (second table). What he see
 | BUD-20 (the cards are inside the estimates) | BUD-20, BUD-22 the estimate includes them… · BUD-20 the cards the app calculates… | They are not subtracted twice |
 | BUD-21 (what it suggests if more is committed) | BUD-21 it suggests what is committed if it is more | |
 | BUD-22 (spent and committed, apart) | BUD-22 paying it moves it… · a committed amount in a category without an estimate… · 'vas rápido' only looks at the rest · if what is committed is more than the estimate… | Paying a statement does not change what is left nor the pace |
-| BUD-23 (the months that had already started) | BUD-23 a month with the cards by hand… (`test/credit.test.ts`) | What he wrote by hand is not counted twice |
 
 What is saved (`test/budgets.test.ts`; BUD-16, BUD-18 and BUD-19 in `test/incomes.test.ts`):
 
@@ -35,7 +34,7 @@ What is saved (`test/budgets.test.ts`; BUD-16, BUD-18 and BUD-19 in `test/income
 | BUD-04 (adjusting), BUD-05 | BUD-04, BUD-05 an adjustment is another row… · BUD-04 from now on… · BUD-04 sending an adjustment again… · BUD-04 an estimate … is refused | |
 | BUD-07 (the day he was paid) | BUD-07 an expense is in the month of its date… · BUD-07 a month cannot start before the previous one… | Correcting the day moves the expenses by itself |
 | BUD-08 (undoing) | BUD-08 undoing Cobré gives its expenses back… · BUD-08 only the last month can be undone… | It can be brought back with all it had |
-| BUD-13 (cards by hand), VIEW-07 | BUD-13, VIEW-07 a month that ended keeps its plan… | Correcting an old expense changes that month's numbers |
+| VIEW-07 (past months) | BUD-13, VIEW-07 a month that ended keeps its plan… | Correcting an old expense changes that month's numbers |
 | BUD-17 (cards do not count yet) | BUD-17 a purchase with a card and a discarded one do not count | |
 | BUD-16 (paid all at once) | BUD-16 the pace of a category can be turned off and on | It is kept when something else changes |
 | BUD-18 (another income) | BUD-18 it raises what is left to share out… · BUD-01, BUD-18 the salary of the month stays apart… · BUD-03, BUD-18 with another income, a draft… | |

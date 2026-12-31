@@ -25,7 +25,6 @@ CRED-03). ADR-0018 (Totals and instalments are computed; dated values hold from 
   Money rules in one module shared by the phone and the server).
 - **The month of a statement is the one it closes in**, everywhere. It is its name for the code, and does not change if the
   due day does; on the screen he sees the due date.
-- **A budget says whether its cards are inside the estimates** or are the amount he wrote by hand (BUD-23).
 
 **Example.** The card "Azul" closes on the 25th and is due on the 5th, from January. In March the closing day changes: there
 are two rows, and what he bought in February does not move.

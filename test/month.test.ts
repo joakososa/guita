@@ -157,9 +157,9 @@ describe("Building the budget", () => {
 
   const month = { salaryCents: pesos(1_000_000), incomes: [], cardsCents: pesos(150_000), savingsCents: pesos(200_000) };
 
-  it("BUD-03, BUD-13, BUD-14 what is left to share out is the example of the spec", () => {
+  it("BUD-03, BUD-14 what is left to share out is the example of the spec", () => {
     const all = lines([plan("citas", 60_000), plan("amigos", 40_000), plan("super", 240_000)], []);
-    expect(leftToShare(month, all)).toBe(pesos(310_000));
+    expect(leftToShare({ ...month, cardsCents: null }, all)).toBe(pesos(460_000));
   });
 
   it("BUD-03 it goes below zero when he plans more than he has", () => {
@@ -369,7 +369,7 @@ describe("Cards and recurring expenses inside the budget", () => {
     // Given $1.000.000 and Salidas at $100.000, with $30.000 of them on a card
     const all = withPayments([plan("amigos", 100_000)], [], [pay("amigos", 30_000, false)]);
     const money = { salaryCents: pesos(1_000_000), incomes: [], savingsCents: 0 };
-    // When it is shared out. Then $900.000 are left; with the amount by hand it would be subtracted
+    // When it is shared out. Then $900.000 are left; an amount apart would be subtracted
     expect(leftToShare({ ...money, cardsCents: null }, all)).toBe(pesos(900_000));
     expect(leftToShare({ ...money, cardsCents: pesos(30_000) }, all)).toBe(pesos(870_000));
   });

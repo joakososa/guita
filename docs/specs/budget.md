@@ -1,6 +1,6 @@
 # Spec: The month and its budget (`BUD`)
 
-- Status: Approved by Joaquin (2026-12-31): delivery 2, and BUD-20 to BUD-24, which come with delivery 3
+- Status: Approved by Joaquin (2026-12-31): delivery 2, and BUD-20 to BUD-22 and BUD-24, which come with delivery 3
 - Decisions: ADR-0016 (Money rules in one module shared by the phone and the server), ADR-0018 (Totals and instalments are
   computed; dated values hold from a month on), ADR-0022 (Sub-categories and key words live in the table of categories)
 - Tests: recorded in `docs/tests/budget.md` (with the code)
@@ -17,7 +17,8 @@ independently. All the amounts here are invented.
 | › Amigos | $40.000 / $40.000 | $40.000 | $40.000 |
 | Súper | $200.000 / $230.000 | $230.000 | $240.000 |
 
-Before delivery 3 (BUD-20, BUD-23), with $150.000 of cards and $200.000 of savings, $1.000.000 − $150.000 − $200.000 − $340.000 = **$310.000** are left to share out.
+With $200.000 of savings, $1.000.000 − $200.000 − $340.000 = **$460.000** are left to share out. The cards are already inside those
+amounts (BUD-20).
 
 ## Starting the month
 
@@ -38,11 +39,9 @@ Before delivery 3 (BUD-20, BUD-23), with $150.000 of cards and $200.000 of savin
 | BUD-10 | The suggested amount is what he spent the previous month. If he spent nothing, what he had estimated. If what is already committed is more, BUD-21. |
 | BUD-11 | A category shows the sum of its sub-categories. A category without sub-categories has its own estimate. |
 | BUD-12 | An expense that goes straight to a category that has sub-categories is seen in a line apart, "Salidas, sin detallar", which can have an estimate too. |
-| BUD-03 | While he builds it, he sees how much is left to share out, with the estimates, the cards and the savings already subtracted. If it is negative, he cannot start the month: the app says how much there is to cut and keeps what he built. With zero he can. Once the month has started, an adjustment that leaves it negative is warned about but not stopped, because the money may be already spent. |
-| BUD-13 | Until delivery 3, how much he pays of cards this month is a single amount he writes by hand, and he can correct it during the month. From then on BUD-20 replaces it, and the months already started keep the amount he wrote (BUD-23). |
+| BUD-03 | While he builds it, he sees how much is left to share out, with the estimates and the savings already subtracted. If it is negative, he cannot start the month: the app says how much there is to cut and keeps what he built. With zero he can. Once the month has started, an adjustment that leaves it negative is warned about but not stopped, because the money may be already spent. |
 | BUD-20 | Since card purchases count in their category, the estimate of each category already includes them. The app calculates how much he pays of cards and shows it, but does not subtract it apart, because it would count twice. Example: in February Salidas has $30.000 committed in an instalment; if he estimates it at $100.000, he has $70.000 left to spend. |
 | BUD-21 | If what is already committed for the month in a category is more than what BUD-10 suggests, the app suggests that. Example: in January he spent $20.000 in Ropa and in February an instalment of $30.000 is due; it suggests $30.000. |
-| BUD-23 | BUD-20 to BUD-22 start with the first "Cobré" after delivery 3 is published. The month that is open then ends as it started, with the amount of cards he wrote by hand, so nothing counts twice. |
 | BUD-14 | Until delivery 4, the savings of the month are a single amount. From then on they are shared out by goal. |
 
 ## During the month
@@ -55,5 +54,8 @@ Before delivery 3 (BUD-20, BUD-23), with $150.000 of cards and $200.000 of savin
 | BUD-06 | When he loads an expense, before saving, he sees how much he has spent in that sub-category, how much is left and how much he should have spent by this point of the month. |
 | BUD-15 | "By this point of the month" counts the days since he was paid, over a whole month. Example: with $60.000 in Citas, half way through the month he should have spent $30.000. If he is more than 10% above, it says "vas rápido". |
 | BUD-16 | That can be turned off in what is paid all at once, like a rent or the gym. |
-| BUD-17 | A credit card purchase does not add to what was spent in the month he makes it, because the money goes out when he pays the statement. It counts in the months it is paid (CRED-01, CRED-08). Example: headphones for $90.000 on January 10, in a statement he pays on February 5, do not count in January. In the months that BUD-23 leaves as they were, it is marked "con tarjeta, no cuenta todavía" and what he pays comes in through the amount of BUD-13. |
+| BUD-17 | A credit card purchase does not add to what was spent in the month he makes it, because the money goes out when he pays the statement. It counts in the months it is paid (CRED-01, CRED-08). Example: headphones for $90.000 on January 10, in a statement he pays on February 5, do not count in January. |
 | BUD-22 | In **Mes**, each category shows apart what was spent and what is committed and not paid yet. What is left has both subtracted. "Vas rápido" (BUD-15) only looks at the rest: with $100.000 estimated and $30.000 in an instalment, what he spends day by day is compared with $70.000. |
+
+BUD-13 (how much he pays of cards, a single amount written by hand) and BUD-23 (the months already started keep that amount)
+were dropped on 2026-12-31: he has not loaded any month yet, so all of them have the cards calculated (BUD-20).

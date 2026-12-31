@@ -2,7 +2,6 @@
 // (docs/specs/phrase.md). Fixed rules, no AI. Pure: today, the categories, the cards and what was learned come as
 // arguments (ADR-0016), so the phone and the server give the same answer.
 
-import { COMMON_WORDS } from "./common-words.js";
 import { findPhrase, findWords, normalize } from "./learned.js";
 
 /**
@@ -23,7 +22,7 @@ import { findPhrase, findWords, normalize } from "./learned.js";
  * @property {Amount | null} amount negative when somebody gives him money back
  * @property {string} detail
  * @property {string | null} categoryId
- * @property {"named" | "learned" | "keyword" | "common" | null} categoryFrom
+ * @property {"named" | "learned" | "keyword" | null} categoryFrom
  * @property {string} date YYYY-MM-DD, never after today
  * @property {Payment} payment
  * @property {number} installments
@@ -482,8 +481,7 @@ function splitDetailAndCategory(text, tokens, { categories, learned }) {
   const phrase = findPhrase(detail, learned, isActive);
   if (phrase) return { detail, categoryId: phrase, categoryFrom: "learned" };
 
-  const words = normalize(detail).split(" ");
-  const padded = ` ${words.join(" ")} `;
+  const padded = ` ${normalize(detail)} `;
   const says = (/** @type {string} */ text) => text !== "" && padded.includes(` ${text} `);
 
   // His key words (CAT-09). With the ones of two categories, the app asks.
@@ -494,17 +492,9 @@ function splitDetailAndCategory(text, tokens, { categories, learned }) {
   const known = findWords(detail, learned, isActive);
   if (known) return { detail, categoryId: known, categoryFrom: "learned" };
 
-  const byName = new Map(categories.map((category) => [normalize(category.name), category.id]));
-  for (const word of words) {
-    if (!COMMON_WORDS.has(word)) continue;
-    const his = byName.get(word); // "carnicería" is common, unless he has that one
-    if (his) return { detail, categoryId: his, categoryFrom: "named" };
-    const id = byName.get(COMMON_WORDS.get(word) ?? "");
-    if (id) return { detail, categoryId: id, categoryFrom: "common" };
-  }
-  // Named in passing: "cena con amigos". It comes last, so that "pizza en casa" is not Casa.
-  const mentioned = [...byName].find(([name]) => says(name));
-  return mentioned ? { detail, categoryId: mentioned[1], categoryFrom: "named" } : { detail, categoryId: null, categoryFrom: null };
+  // Named in passing: "cena con amigos". It comes last: what he taught the app says more.
+  const mentioned = categories.find(({ name }) => says(normalize(name)));
+  return mentioned ? { detail, categoryId: mentioned.id, categoryFrom: "named" } : { detail, categoryId: null, categoryFrom: null };
 }
 
 /** What nothing used, cut at the commas and without the words that were left hanging. @param {Token[]} tokens @returns {Token[][]} */

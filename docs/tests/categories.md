@@ -6,7 +6,7 @@ proposed list, in `test/more.test.ts`.
 
 | Requirement | Test | What it proves |
 | --- | --- | --- |
-| CAT-01 (the first time) | CAT-01 the proposed ones are those that the common words know, each with its colour | A generic list, not his: a taxi goes to Transporte from the first day |
+| CAT-01 (the first time) | CAT-01 the proposed ones do not repeat a name or a colour | A generic list, not his |
 | | CAT-01 the first time he adjusts the proposed categories before starting (e2e) | He takes one out, renames another one and adds his own |
 | | CAT-01 if the connection fails in the middle, touching again adds only the missing ones (e2e) | |
 | | CAT-01, CAT-10 the first time he can paste his list instead (e2e) | He reviews it before starting, and nothing is saved until then |

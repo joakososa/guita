@@ -24,7 +24,7 @@ cannot repeat among all of them (CAT-05).
   refuses a word that another category already has.
 
 ## Consequences
-- A key word is only in his database, never in the code: the common words of `web/rules/common-words.js` stay generic.
+- A key word is only in his database, never in the code, which has no list of words that go to a category.
 - The uniqueness of key words is checked by the server and not by an index. Two changes at the same instant could repeat
   one; then the app asks for the category, as with any doubt.
 - A second level would need another decision.

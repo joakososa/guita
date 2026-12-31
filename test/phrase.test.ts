@@ -336,14 +336,12 @@ describe("PHR-09 the category", () => {
     ["almacén Don Pepe 14 mil", "food", "learned", "Almacén Don Pepe"],
     ["lo de pepe 14 mil", "food", "learned", "Lo de pepe"],
     ["raqueta 14 mil", "clothes", "learned", "Raqueta"],
-    ["uber 14 mil", "transport", "common", "Uber"],
-    ["farmacia 14 mil", "health", "common", "Farmacia"],
-    ["pizza en casa 14 mil", "takeaway", "common", "Pizza en casa"],
+    ["uber 14 mil", null, null, "Uber"],
     ["cena con amigos 14 mil", "friends", "named", "Cena con amigos"],
   ])("PHR-09 %s", (phrase, categoryId, from, detail) => {
     // Given his categories and what the app learned
     // When the phrase is read
-    // Then the one he names wins, then the learned one, then the common words
+    // Then the one he names wins, then the learned one; no word is his from the start
     expect(read(phrase)).toMatchObject({ categoryId, categoryFrom: from, detail });
   });
 
@@ -367,8 +365,6 @@ describe("PHR-09 the category", () => {
     // When it is read
     // Then the app asks
     expect(read("kiosco 14 mil").categoryId).toBeNull();
-    // And the common words do not propose a category he does not have
-    expect(read("uber 14 mil", { categories: [category("food", "Súper")] }).categoryId).toBeNull();
   });
 });
 
@@ -399,13 +395,13 @@ describe("PHR-09, CAT-07, CAT-09 sub-categories and key words", () => {
     ["recital en el luna park 40 mil", "dates", "keyword", "Recital en el luna park"],
     ["taxi a lo de Pepi 5 mil", "dates", "keyword", "Taxi a lo de Pepi"],
     ["cena 14 mil", "friends", "learned", "Cena"],
-    ["taxi 5 mil", "transport", "common", "Taxi"],
+    ["taxi 5 mil", null, null, "Taxi"],
     ["carnicería del barrio 9 mil", "butcher", "named", "Carnicería del barrio"],
     ["pepino 2 mil", null, null, "Pepino"],
   ])("PHR-09 %s", (phrase, categoryId, from, detail) => {
     // Given categories with sub-categories, two of them with key words, and what the app learned
     // When the phrase is read
-    // Then the order is: named, whole phrase learned, key word, loose word learned, common word
+    // Then the order is: named, whole phrase learned, key word, loose word learned
     expect(read(phrase, { categories, learned })).toMatchObject({ categoryId, categoryFrom: from, detail });
   });
 

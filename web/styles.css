@@ -44,7 +44,7 @@ body {
 #app { display: flex; flex-direction: column; height: 100dvh; max-width: 480px; margin: 0 auto; }
 .top, .hero { background: var(--hero); color: #fff; }
 .top { flex: none; display: flex; align-items: center; gap: 8px; min-height: 66px; padding: calc(12px + env(safe-area-inset-top)) 16px 10px; }
-.top h1 { flex: 1; margin: 0; font-size: 1.44rem; line-height: 1.1; overflow-wrap: break-word; }
+.top h1 { flex: 1; margin: 0; font-size: 1.44rem; line-height: 1.1; min-width: min-content; }
 h1, h2, .big { font-weight: 800; font-stretch: 112%; letter-spacing: -0.012em; }
 h2 { margin: 0 0 4px; font-size: 1.25rem; line-height: 1.2; }
 .sec { margin: 34px 0 8px; }

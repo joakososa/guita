@@ -105,13 +105,22 @@ function plan(budget) {
   const isUsed = ({ spent, committed, adjusted }) => spent || committed || adjusted;
   const unused = lines.filter((line) => !isUsed(line) && categoryOf(line.categoryId)?.role !== "card_charges");
   const rowOf = (line) => lineRow(line, { name: nameOfLine(line), color: colorOf(line), startedOn: !endsOn && startedOn, act: "category" });
-  return html`${!endsOn && html`<p class="meta key"><i></i>donde deberías ir hoy</p>`}
+  return html`${keyOf(lines.filter(isUsed), !endsOn)}
     <ul class="list" id="plan">${orNothing(lines.filter(isUsed).map(rowOf), "No estimaste ni gastaste nada.")}</ul>
-    <p class="meta">Lo que comprás con tarjeta cuenta en el mes en que lo pagás. Lo rayado es lo que todavía no pagaste.</p>
+    <p class="meta">Lo que comprás con tarjeta cuenta en el mes en que lo pagás.</p>
     ${!endsOn && unused.length > 0 && html`<h2 class="sec">Sin usar este mes</h2>
       <ul class="list" id="unused">${unused.map((line) => html`<li><button class="item" data-act="category" data-id="${line.categoryId}">${nameOfLine(line)}<span class="meta" aria-hidden="true">›</span></button></li>`)}</ul>`}
     ${income.incomes(budget)}`;
 }
+
+/** What each part of a bar is, only of the parts that some bar has. */
+const keyOf = (lines, isOpen) => html`<ul class="meta parts-key" id="key" aria-label="Qué es cada parte de la barra">
+  <li><i></i>lo que gastaste</li>
+  ${lines.some(({ committed }) => committed > 0) && html`<li><i class="due"></i>lo que falta pagar</li>`}
+  <li><i class="left"></i>${isOpen ? "lo que te queda" : "lo que sobró"}</li>
+  ${lines.some(({ available }) => available < 0) && html`<li><i class="over"></i>lo que te pasaste</li>`}
+  ${isOpen && html`<li><i class="now"></i>donde deberías ir hoy</li>`}
+</ul>`;
 
 // ---------- where he spends the most (VIEW-06) ----------
 

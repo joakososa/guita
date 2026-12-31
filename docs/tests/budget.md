@@ -20,6 +20,10 @@ in `test/budgets.test.ts` and `test/incomes.test.ts` (second table). What he see
 | BUD-17 (cards do not count yet) | BUD-17 a purchase with a card does not count… | What he is given back subtracts |
 | BUD-18 (another income) | BUD-18 another income raises what is left to share out | |
 | BUD-19 (what was left of the month) | BUD-19 what was left of a month is what came in minus what went out… | It does not depend on what he had planned |
+| BUD-20 (the cards are inside the estimates) | BUD-20, BUD-22 the estimate includes them… · BUD-20 the cards the app calculates… | They are not subtracted twice |
+| BUD-21 (what it suggests if more is committed) | BUD-21 it suggests what is committed if it is more | |
+| BUD-22 (spent and committed, apart) | BUD-22 paying it moves it… · a committed amount in a category without an estimate… · 'vas rápido' only looks at the rest · if what is committed is more than the estimate… | Paying a statement does not change what is left nor the pace |
+| BUD-23 (the months that had already started) | BUD-23 a month with the cards by hand… (`test/credit.test.ts`) | What he wrote by hand is not counted twice |
 
 What is saved (`test/budgets.test.ts`; BUD-16, BUD-18 and BUD-19 in `test/incomes.test.ts`):
 

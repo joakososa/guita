@@ -2,6 +2,7 @@
 // neither the instalments nor the totals are stored (ADR-0018). Amounts are integer cents (ADR-0017).
 
 import { pesosOf } from "./expense.js";
+import { nameMonth } from "./month.js";
 
 /**
  * A month here is YYYY-MM: for a card, the one its statement closes in; for the rest, the one it is due in.
@@ -206,4 +207,89 @@ export function countsOn({ dueOn, paidOn, month }, months) {
   const day = dueOn ?? dayIn(month, MIDDLE);
   const started = months.map(({ startedOn }) => startedOn).sort().at(-1);
   return started && started > day ? started : day;
+}
+
+/**
+ * What a month counts of all that, line by line (BUD-20, BUD-22).
+ * @param {Payment[]} payments
+ * @param {object} month
+ * @param {string} month.from
+ * @param {string} month.to the open month ends the day before he is likely to be paid again
+ * @param {{ startedOn: string }[]} month.months the ones that had started by then
+ * @param {string | null} month.chargesId the category "Cargos de tarjeta"
+ * @param {boolean} [month.cardsByHand] it started before the cards were calculated: they are in the amount he wrote, so only
+ *   what is not on a card counts, once he pays it (BUD-23)
+ */
+export function countedIn(payments, { from, to, months, chargesId, cardsByHand = false }) {
+  return payments
+    .filter((one) => !cardsByHand || (!one.cardId && one.paidOn))
+    .filter((one) => {
+      const day = countsOn(one, months);
+      return day >= from && day <= to;
+    })
+    .flatMap(({ lines, paidOn }) =>
+      lines.map(({ kind, categoryId, pesosCents }) => ({ categoryId: kind === "charges" ? chargesId : categoryId, pesosCents, paid: paidOn !== null })),
+    );
+}
+
+const nextDay = (/** @type {string} */ day, count = 1) => new Date(Date.parse(`${day}T00:00:00Z`) + count * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+
+/**
+ * How much is due in each of the next months, if he is paid on the same day as the last time (CRED-05).
+ * @param {Payment[]} payments
+ * @param {{ startedOn: string, months: { startedOn: string }[], today: string, count: number }} now `startedOn` is the last
+ *   day he was paid or, before the first one, the 1st of the month
+ */
+export function comingMonths(payments, { startedOn, months, today, count }) {
+  const day = Number(startedOn.slice(8));
+  /** @type {string[]} */
+  const starts = [];
+  for (let n = 1; starts.length <= count; n++) {
+    const start = dayIn(addMonths(startedOn.slice(0, 7), n), day);
+    if (start > today) starts.push(start);
+    // He should have been paid already: the open month lasts until today.
+    else if (dayIn(addMonths(startedOn.slice(0, 7), n + 1), day) > today) starts.push(nextDay(today));
+  }
+  return starts.slice(0, count).map((startsOn, index) => {
+    const to = nextDay(/** @type {string} */ (starts[index + 1]), -1);
+    const its = payments.filter((one) => {
+      const counts = countsOn(one, months);
+      return counts >= startsOn && counts <= to;
+    });
+    return { startsOn, name: nameMonth(startsOn), pesosCents: its.reduce((sum, { pesosCents }) => sum + pesosCents, 0), payments: its };
+  });
+}
+
+/**
+ * What goes against his rules in a purchase; it warns, it does not stop him (CRED-07, CRED-18).
+ * @param {Purchase & { repeats?: boolean }} purchase
+ * @param {object} data
+ * @param {{ largeCents: number | null, limitCents: number | null, dollars: boolean, subscriptions: boolean }} data.rules null
+ *   is a rule he left empty; the other two say whether a small one is allowed if it is like that
+ * @param {Payment[]} data.payments
+ * @param {CardDates[]} data.dates the ones of the card of the purchase
+ * @returns {({ rule: "large", pesosCents: number } | { rule: "limit", months: { month: string, pesosCents: number }[] })[]}
+ */
+export function warningsOf(purchase, { rules, payments, dates }) {
+  const { payment, amount, repeats = false } = purchase;
+  if (payment.method !== "card" || !amount) return [];
+  const { largeCents, limitCents } = rules;
+  /** @type {ReturnType<typeof warningsOf>} */
+  const warnings = [];
+
+  const isAllowed = (rules.dollars && amount.currency === "USD") || (rules.subscriptions && repeats);
+  if (largeCents !== null && !isAllowed && (purchase.pesosCents ?? 0) < largeCents) warnings.push({ rule: "large", pesosCents: largeCents });
+
+  if (limitCents === null || payment.installments < 2 || !payment.cardId || !dates.length) return warnings;
+  const own = paymentsOf({ cards: [{ id: payment.cardId, dates }], expenses: [purchase], recurring: [], charges: [], marks: [], until: "", rate: null });
+  const months = own.map(({ dueOn, pesosCents }) => {
+    const month = (dueOn ?? "").slice(0, 7);
+    const already = payments
+      .filter((one) => one.dueOn?.startsWith(month))
+      .flatMap(({ lines }) => lines.filter(({ kind, of, id }) => kind === "purchase" && of > 1 && id !== purchase.id))
+      .reduce((sum, line) => sum + line.pesosCents, 0);
+    return { month, pesosCents: already + pesosCents };
+  });
+  const over = months.filter((one) => one.pesosCents > limitCents);
+  return over.length ? [...warnings, { rule: "limit", months: over }] : warnings;
 }

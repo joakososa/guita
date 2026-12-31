@@ -20,3 +20,6 @@ When each payment is due and in which month it counts, in `test/credit.test.ts`,
 | CRED-15 (dollars paid together) | CRED-04, CRED-15 when he says what the dollars cost… · CRED-15 whatever they cost… | The example of the spec; no cent is lost |
 | CRED-17 (the amount of that month only) | CRED-17 the amount he corrects when paying… | |
 | CRED-19 (a late payment) | CRED-19 what was not paid goes to the new month by itself | |
+| CRED-05 (the next months) | CRED-05 how much is due in each one… · CRED-05 if he should have been paid already… | Also when a month is shorter than his payday |
+| CRED-07, CRED-18 (his rules) | CRED-07, CRED-18 the fridge of the spec… · CRED-18 a purchase in one payment… · CRED-07 a small one warns… · CRED-18 an empty rule… · CRED-07 when he edits a purchase… · CRED-11 without the dates… | The numbers of the warning of the spec |
+| What each month counts | CRED-01, BUD-22 what is due in the month… · CRED-19 what was left unpaid… · whatever he pays and when… | Many invented payments: each one is in one month and only one |

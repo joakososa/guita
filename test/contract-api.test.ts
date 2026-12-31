@@ -208,6 +208,16 @@ describe("API contract (docs/contracts/openapi.yaml)", () => {
     ]);
   });
 
+  it("/api/dollar: every answer matches the contract", async () => {
+    // Given that there was never a rate, and then that there is one
+    // When it is asked for, with and without a session
+    // Then each answer matches the contract
+    await when("GET", "/api/dollar");
+    const quotes = () => Response.json([{ slug: "bancor", ask: 1500, bid: 1450, usdType: "Oficial", lastSeenAt: new Date().toISOString() }]);
+    expect((await when("GET", "/api/dollar", { fetch: async () => quotes() })).body.rate.source).toBe("bancor");
+    await whenRefused([["GET", "/api/dollar"]]);
+  });
+
   it("an unknown /api route: 404 and 401 match the contract", async () => {
     // Given a route that does not exist
     // When it is called with and without a session

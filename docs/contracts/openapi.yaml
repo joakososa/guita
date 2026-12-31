@@ -1063,12 +1063,13 @@ components:
         downloadedAt: { type: string, format: date-time }
         tables:
           type: object
-          required: [users, categories, cards, expenses, budgets, incomes, estimates, learned, downloads, audit_log]
+          required: [users, categories, cards, card_dates, expenses, budgets, incomes, estimates, learned, downloads, audit_log]
           additionalProperties: false
           properties:
             users: { type: array, items: { type: object } }
             categories: { type: array, items: { type: object } }
             cards: { type: array, items: { type: object } }
+            card_dates: { type: array, items: { type: object } }
             expenses: { type: array, items: { type: object } }
             budgets: { type: array, items: { type: object } }
             incomes: { type: array, items: { type: object } }

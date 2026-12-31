@@ -1,11 +1,18 @@
 # Tests: categories (`docs/specs/categories.md`)
 
 In `test/lists.test.ts`, calling the API as a new person each time. What the table refuses by itself is in
-`docs/tests/contracts.md`. CAT-01 (the list proposed the first time) and what is seen on the screen come with row 7 of the
-plan.
+`docs/tests/contracts.md`. What he sees on a phone, in `e2e/more.spec.ts` (Playwright), and the
+proposed list, in `test/more.test.ts`.
 
 | Requirement | Test | What it proves |
 | --- | --- | --- |
+| CAT-01 (the first time) | CAT-01 the proposed ones do not repeat a name or a colour | A generic list, not his |
+| | CAT-01 the first time he adjusts the proposed categories before starting (e2e) | He takes one out, renames another one and adds his own |
+| | CAT-01 if the connection fails in the middle, touching again adds only the missing ones (e2e) | |
+| CAT-02 (one list for every payment method) | — | By design: a category has no payment method, neither in the table nor in the API |
+| CAT-03 to CAT-05 (on the screen) | CAT-03, CAT-04, CAT-05 he adds a category, changes it, archives it and brings it back (e2e) | The change shows in its expenses; archived, it is not offered and its expenses keep it |
+| CAT-05, CAT-06 (on the screen) | CAT-05, CAT-06 a repeated name is refused, and the two that always exist cannot be archived (e2e) | |
+| CAT-03 (its colour) | CAT-03 a new one gets a colour that no other has, while there are any | |
 | CAT-03 (add, rename, recolour) | CAT he adds one, and sending it again does not repeat it · CAT he changes its name · CAT-03 he changes its colour, and a colour that is not one is refused | A lost answer does not duplicate it, and changing one datum leaves the rest |
 | CAT-04 (archive) | CAT he archives it and can bring it back | It stays in the list, marked, so its expenses keep it |
 | CAT-05 (no repeated names) | CAT-05 the name of another one is refused… · CAT-05 its own name can be written in another way | "CAFE Y TE" is "Café y té", also if that one is archived, and it says which one has the name |

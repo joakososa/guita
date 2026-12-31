@@ -24,6 +24,8 @@ export const data = {
   month: "",
   expenses: [],
   toComplete: [],
+  /** The last full download, or null (DWN-03). */
+  lastDownload: null,
   dollar: { rate: null, outdated: true },
   ...readLocal(DATA_KEY, {}),
 };
@@ -110,16 +112,25 @@ export const readMonth = (month) =>
 
 export const readDiscarded = () => inTurn(() => read("/api/expenses?state=discarded"));
 
+/** Everything learned, with its ids: on the phone there is only what the rules need. */
+export const readLearned = () => inTurn(() => read("/api/learned"));
+
+export const noteDownload = () =>
+  inTurn(async () => {
+    data.lastDownload = (await read("/api/downloads")).last;
+    writeLocal(DATA_KEY, data);
+  });
+
 /** Sends what is waiting and brings everything up to date. */
 export const refresh = () =>
   inTurn(async () => {
     await sendWaiting();
     const month = today().slice(0, 7);
     const since = data.learnedUntil ? `?since=${encodeURIComponent(data.learnedUntil)}` : "";
-    const [categories, cards, learned, expenses, toComplete, dollar] = await Promise.all(
-      ["categories", "cards", `learned${since}`, `expenses?month=${month}`, "expenses?state=to_complete", "dollar"].map((path) => read(`/api/${path}`)),
+    const [categories, cards, learned, expenses, toComplete, dollar, downloads] = await Promise.all(
+      ["categories", "cards", `learned${since}`, `expenses?month=${month}`, "expenses?state=to_complete", "dollar", "downloads"].map((path) => read(`/api/${path}`)),
     );
-    Object.assign(data, { categories, cards, month, expenses, toComplete, dollar });
+    Object.assign(data, { categories, cards, month, expenses, toComplete, dollar, lastDownload: downloads.last });
     learn(learned);
     writeLocal(DATA_KEY, data);
   });
@@ -211,4 +222,29 @@ export const change = (id, version, body) =>
       return { ok: false, current: answer.current };
     }
     throw new Error(answer?.error ?? `The server could not save: ${status}`);
+  });
+
+/**
+ * Adds or changes a category or a card. `current` is how it is now or, if the name was taken, the one that has it.
+ * @param {"categories" | "cards"} list
+ * @returns {Promise<{ ok: boolean, current: any }>}
+ */
+export const saveItem = (list, item, body) =>
+  inTurn(async () => {
+    const { status, data: answer } = item
+      ? await api("PATCH", `/api/${list}/${item.id}`, { version: item.version, ...body })
+      : await api("POST", `/api/${list}`, { id: crypto.randomUUID(), ...body });
+    const current = status === 409 ? answer.current : answer;
+    if (![200, 201, 409].includes(status)) throw new Error(answer?.error ?? `The server could not save: ${status}`);
+    data[list] = [...data[list].filter(({ id }) => id !== current.id), current].sort((a, b) => a.name.localeCompare(b.name, "es"));
+    writeLocal(DATA_KEY, data);
+    return { ok: status !== 409, current };
+  });
+
+export const forget = (id) =>
+  inTurn(async () => {
+    const { status, data: answer } = await api("PATCH", `/api/learned/${id}`, { forgotten: true });
+    if (status !== 200) throw new Error(answer?.error ?? `The server could not save: ${status}`);
+    learn([answer]);
+    writeLocal(DATA_KEY, data);
   });

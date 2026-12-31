@@ -3,8 +3,7 @@
 export class SessionExpired extends Error {}
 export class Offline extends Error {}
 
-/** @returns {Promise<{ status: number, data: any }>} */
-export async function api(method, path, body) {
+async function request(method, path, body) {
   let response;
   try {
     response = await fetch(path, {
@@ -18,7 +17,20 @@ export async function api(method, path, body) {
     throw new Offline();
   }
   if (response.type === "opaqueredirect" || response.status === 401 || response.status === 403) throw new SessionExpired();
+  return response;
+}
+
+/** @returns {Promise<{ status: number, data: any }>} */
+export async function api(method, path, body) {
+  const response = await request(method, path, body);
   return { status: response.status, data: await response.json().catch(() => null) };
+}
+
+/** An answer to keep as a file. */
+export async function file(method, path) {
+  const response = await request(method, path);
+  if (!response.ok) throw new Error(`${path}: ${response.status}`);
+  return response.blob();
 }
 
 /** The answer of a GET, or an error if the server had a problem. */

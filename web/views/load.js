@@ -7,6 +7,7 @@ import { capital, dayName, figures, money, today } from "../lib/format.js";
 import { html, put } from "../lib/html.js";
 import * as store from "../store.js";
 import { attempt, closeSheet, hideToast, loadScreen, notice, openSheet, render, show, toast } from "../shell.js";
+import * as downloads from "./downloads.js";
 import { named, orNothing, paidWith, PAYMENTS, row, unsent } from "./pieces.js";
 
 const EXAMPLES = ["14 mil, pollo con papas, amigos", "zapatillas 3 cuotas de 20 mil", "20 dólares, curso online", "Ayer 9500 taxi, efectivo"];
@@ -36,6 +37,7 @@ export function view() {
     </div>
     <div id="understood">${isEmpty() ? "" : understood()}</div>
     <div id="rest" ${isEmpty() ? "" : "hidden"}>
+      ${downloads.reminder()}
       <p class="meta">Tocá el micrófono del teclado y decilo. O probá con una de estas:</p>
       <div class="row">${EXAMPLES.map((text) => html`<button class="btn example" data-act="example">${text}</button>`)}</div>
       ${waiting.length > 0 && html`<h2 class="sec">A completar</h2><ul class="list" id="to-complete">${waiting.map(rowToComplete)}</ul>`}
@@ -146,18 +148,20 @@ export const actions = {
   },
   save,
   discard,
+  download: downloads.actions.download,
 };
 
 const field = (heading, attributes, value, apply) =>
   openSheet(
     html`<h2>${heading}</h2>
       <input aria-label="${heading}" value="${value}" ${attributes} />
-      <p class="pill bad" data-error hidden>Fijate, eso no lo entiendo.</p>
+      <p class="pill bad" data-error hidden></p>
       <div class="row"><button type="button" class="btn" data-act="close">Cancelar</button><button class="btn primary grow">Listo</button></div>`,
     (text) => {
       const changes = apply(text.trim());
-      if (changes) correct(changes);
-      return !!changes;
+      if (!changes) return "Fijate, eso no lo entiendo.";
+      correct(changes);
+      return null;
     },
   );
 const amountField = html`inputmode="decimal" autocomplete="off"`;

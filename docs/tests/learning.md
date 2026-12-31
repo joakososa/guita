@@ -10,6 +10,7 @@ How a phrase uses what was learned is in `docs/tests/phrase.md` (PHR-09). Here, 
 | LRN-02 (words in two categories) | LRN-02 a word in two categories is no longer used alone, and it stays that way | Joaquin's example: "pollo" becomes ambiguous and "pollo con papas" stays in Amigos |
 | LRN-03 (the last one counts) | LRN-03 correcting the category of an expense… · LRN-03 also if he undid it and loaded it again with the right one | Correcting a mistake does not leave its words ambiguous |
 | LRN-04 (see and forget) | LRN-04 he sees everything learned and makes the app forget one thing · LRN-04 what was forgotten can be learned again, and is no longer ambiguous | |
+| | LRN-04 he finds something learned and makes the app forget it (`e2e/more.spec.ts`) | The next time the app asks |
 | ADR-0021 (the phone's copy) | ADR-0021 the phone asks only for what changed since the last time | The forgotten ones arrive marked |
 | ADR-0021 (one row per text) | ADR-0021 loading the same again adds no rows, and changing something else teaches nothing | |
 | ADR-0019 (every row has an owner) | ADR-0019 each person teaches only their own app · nobody sees or makes the app forget what somebody else taught it | |

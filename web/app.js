@@ -2,15 +2,20 @@
 // shell.js and each screen in views/. Code in English; the text on the screen, in Spanish (ADR-0010).
 
 import * as days from "./views/days.js";
+import * as lists from "./views/lists.js";
 import * as load from "./views/load.js";
 import * as more from "./views/more.js";
 import { clearNotice, handleError, isBusy, loadScreen, render, show, start } from "./shell.js";
 import { refresh } from "./store.js";
 
+let isStarted = false;
+
 async function bringUpToDate() {
   try {
     await refresh();
     clearNotice();
+    if (!isStarted && lists.isFirstTime() && !isBusy()) show(lists.categories); // CAT-01
+    isStarted = true;
     await loadScreen();
     document.body.dataset.updated = new Date().toISOString();
   } catch (error) {

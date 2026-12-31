@@ -48,7 +48,7 @@ Goal, not a promise: deliveries 1 and 2 by 2027-01-04, the first payday of the y
 | 15 | Card rules: when each payment is due and in which month it counts, instalments, dollars, recurring | In review (#28) | 11, 14 |
 | 15b | The same: cards inside the budget (BUD-20 to BUD-23), next months (CRED-05), his rules (CRED-07, CRED-18) | In review | 15 |
 | 16 | Database and API: dates and owner of the cards (ADR-0024) | In review | 12, 14 |
-| 16b | The same: recurring expenses, and the instalments from before Guita (CRED-14) | To do | 16 |
+| 16b | The same: recurring expenses, and the instalments from before Guita (CRED-14) | In review | 16 |
 | 16c | The same: payments, taxes and charges, his rules, and the cards inside the budget | To do | 15b, 16b |
 | 17 | Screens: Vence, statement, cards and rules, recurring, "Cobré" with what was not marked. **Delivery 3 in use** | To do | 13b, 16c |
 | 18 | Specs and contracts of delivery 4 | To do | 14 |

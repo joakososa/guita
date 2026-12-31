@@ -9,6 +9,7 @@ proposed list, in `test/more.test.ts`.
 | CAT-01 (the first time) | CAT-01 the proposed ones do not repeat a name or a colour | A generic list, not his |
 | | CAT-01 the first time he adjusts the proposed categories before starting (e2e) | He takes one out, renames another one and adds his own |
 | | CAT-01 if the connection fails in the middle, touching again adds only the missing ones (e2e) | |
+| | CAT-01, CAT-10 the first time he can paste his list instead (e2e) | He reviews it before starting, and nothing is saved until then |
 | CAT-02 (one list for every payment method) | — | By design: a category has no payment method, neither in the table nor in the API |
 | CAT-03 to CAT-05 (on the screen) | CAT-03, CAT-04, CAT-05 he adds a category, changes it, archives it and brings it back (e2e) | The change shows in its expenses; archived, it is not offered and its expenses keep it |
 | CAT-05, CAT-06 (on the screen) | CAT-05, CAT-06 a repeated name is refused, and the two that always exist cannot be archived (e2e) | |
@@ -24,6 +25,8 @@ proposed list, in `test/more.test.ts`.
 | | CAT-07 archiving a category archives its sub-categories, and bringing it back brings back those | The ones archived before stay archived |
 | | CAT-05 a sub-category cannot have the name of any other one | |
 | | CAT-07 each category comes with its sub-categories, and none is lost (`test/categories.test.ts`) | The order of every screen |
+| CAT-07, CAT-09 (on the screen) | CAT-07, CAT-09 he adds a sub-category with a key word, and saying it takes the expense there (e2e) | He sees "Salidas › Citas", can choose the category itself, and a key word taken says by which one |
 | CAT-08 (totals) | CAT-08 a category adds up its own expenses and those of its sub-categories (`test/categories.test.ts`) | Joaquin's example: $44.000 in Salidas |
 | CAT-09 (his key words) | CAT-09 he writes them as he likes, and changes them · one that another category has is refused, and it says which · refuses key words that are … *(5)* (`test/subcategories.test.ts`) | "Pepi" and "PEPÍ" are the same word |
 | CAT-10 (his list as text) | CAT-10 one category per line, with its sub-categories after the colon · with … it says what is wrong *(4)* (`test/categories.test.ts`) | A repeated name, one too long, no category or nothing: nothing is created |
+| | CAT-07, CAT-10 a pasted list adds what is missing and moves what he had; archiving takes everything inside (e2e) | What he has and is not in the list stays as it is |

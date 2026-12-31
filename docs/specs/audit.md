@@ -1,6 +1,6 @@
 # Spec: Record of changes (`AUD`)
 
-- Status: Proposed (the three requirements come from the template's notes spec; only "note" became "row")
+- Status: Approved by Joaquin (2026-12-31). The three requirements come from the template's notes spec; only "note" became "row"
 - Decisions: ADR-0006 (Soft delete and audit log), ADR-0019 (A table of users, and every row has an owner)
 - Contracts: `audit_log` in `docs/contracts/database.odcs.yaml`
 - Tests: `test/audit.test.ts`, recorded in `docs/tests/audit.md`

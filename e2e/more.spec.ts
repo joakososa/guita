@@ -69,6 +69,28 @@ test("CAT-01 if the connection fails in the middle, touching again adds only the
   expect(names).toContain("Casa");
 });
 
+test("CAT-01, CAT-10 the first time he can paste his list instead", async ({ page, request }) => {
+  // Given that he has no categories
+  const [out, friends, alone] = ["Paseos", "Primos", "Mudanza"].map(unique);
+  await givenNoCategories(page);
+  await open(page);
+  // When he pastes his list, first with something repeated
+  await page.getByRole("button", { name: "Pegar mi lista" }).click();
+  await page.getByLabel("Lista").fill(`${out}: ${friends}\n${friends}`);
+  await page.getByRole("button", { name: "Listo" }).click();
+  await expect(page.locator("#sheet")).toContainText(`“${friends}” está dos veces.`);
+  await page.getByLabel("Lista").fill(`${out}: ${friends}\n${alone}`);
+  await page.getByRole("button", { name: "Listo" }).click();
+  // Then that is the list, he starts with it, and each one is in its place
+  await expect(page.locator("#categories .inside")).toHaveText(new RegExp(friends!));
+  await page.getByRole("button", { name: "Empezar con estas 3" }).click();
+  await expect(page.locator("#title")).toHaveText("Cargar");
+  const categories = await (await request.get("/api/categories")).json();
+  const byName = (name?: string) => categories.find((one: { name: string }) => one.name === name);
+  expect(byName(friends).parentId).toBe(byName(out).id);
+  expect(byName(alone).parentId).toBeNull();
+});
+
 test.describe("with his lists", () => {
   test.beforeEach(async ({ request, page }) => {
     await givenLists(request);
@@ -125,6 +147,60 @@ test.describe("with his lists", () => {
     await page.locator("#categories .item", { hasText: "Deuda" }).click();
     await expect(page.locator("#sheet")).toContainText("Cambiar categoría");
     await expect(page.getByRole("button", { name: "Archivar" })).toHaveCount(0);
+  });
+
+  test("CAT-07, CAT-09 he adds a sub-category with a key word, and saying it takes the expense there", async ({ page }) => {
+    // Given a category
+    const [out, dates, nick] = ["Paseos", "Encuentros", "Pepi"].map(unique);
+    await goTo(page, "Categorías");
+    await page.getByRole("button", { name: "Agregar categoría" }).click();
+    await nameIt(page, out!);
+    // When he adds a sub-category with a key word
+    await page.locator("#categories .item", { hasText: out }).click();
+    await page.getByRole("button", { name: "Agregar una sub-categoría" }).click();
+    await expect(page.getByLabel("Dentro de").locator("option:checked")).toHaveText(out!);
+    await expect(page.locator("#sheet .colors")).toBeHidden();
+    await page.getByLabel("Palabras clave").fill(`${nick}, otra cosa ${nick}`);
+    await nameIt(page, dates!);
+    await expect(page.locator("#categories .inside", { hasText: dates })).toContainText(nick!);
+    // Then saying it takes the expense there, with its category in sight
+    await page.getByRole("button", { name: "Cerrar" }).click();
+    await say(page, `30 mil merienda con ${nick}`);
+    await expect(fact(page, "Categoría")).toContainText(`${out} › ${dates}`);
+    await expect(fact(page, "Categoría")).toContainText("por palabra clave");
+    // And he can choose the category itself
+    await fact(page, "Categoría").click();
+    await page.locator("#sheet").getByRole("button", { name: out, exact: true }).click();
+    await expect(fact(page, "Categoría")).not.toContainText(dates!);
+    // And another category cannot have that word
+    await goTo(page, "Categorías");
+    await page.locator("#categories .item", { hasText: "Amigos" }).first().click();
+    await page.getByLabel("Palabras clave").fill(nick!);
+    await page.getByRole("button", { name: "Listo" }).click();
+    await expect(page.locator("#sheet")).toContainText(`“${nick}” ya es una palabra clave de ${dates}.`);
+  });
+
+  test("CAT-07, CAT-10 a pasted list adds what is missing and moves what he had; archiving takes everything inside", async ({ page }) => {
+    // Given a category
+    const [out, friends, family] = ["Paseos", "Primos", "Tíos"].map(unique);
+    await goTo(page, "Categorías");
+    await page.getByRole("button", { name: "Agregar categoría" }).click();
+    await nameIt(page, friends!);
+    await expect(page.locator("#categories")).toContainText(friends!);
+    // When he pastes a list where it is inside a new one
+    await page.getByRole("button", { name: "Pegar una lista" }).click();
+    await page.getByLabel("Lista").fill(`${out}: ${friends}, ${family}`);
+    await page.getByRole("button", { name: "Listo" }).click();
+    // Then both are inside
+    const group = page.locator("#categories > li", { hasText: out });
+    await expect(group.locator(".inside li")).toHaveCount(2);
+    // And archiving the category takes them, and undoing brings them back
+    await group.locator(".item").first().click();
+    await page.getByRole("button", { name: "Archivar" }).click();
+    await expect(page.locator("#archived .item", { hasText: out })).toContainText(friends!);
+    await expect(page.locator("#categories")).not.toContainText(family!);
+    await page.getByRole("button", { name: "Deshacer" }).click();
+    await expect(group.locator(".inside li")).toHaveCount(2);
   });
 
   test("CARD-01 he adds a card and the app recognises it; archived, it does not", async ({ page }) => {

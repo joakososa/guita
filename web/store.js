@@ -225,21 +225,39 @@ export const change = (id, version, body) =>
   });
 
 /**
- * Adds or changes a category or a card. `current` is how it is now or, if the name was taken, the one that has it.
+ * Adds or changes a category or a card. `current` is how it is now or, if something was taken, the one that has it.
  * @param {"categories" | "cards"} list
  * @returns {Promise<{ ok: boolean, current: any }>}
  */
 export const saveItem = (list, item, body) =>
   inTurn(async () => {
-    const { status, data: answer } = item
-      ? await api("PATCH", `/api/${list}/${item.id}`, { version: item.version, ...body })
-      : await api("POST", `/api/${list}`, { id: crypto.randomUUID(), ...body });
-    const current = status === 409 ? answer.current : answer;
-    if (![200, 201, 409].includes(status)) throw new Error(answer?.error ?? `The server could not save: ${status}`);
-    data[list] = [...data[list].filter(({ id }) => id !== current.id), current].sort((a, b) => a.name.localeCompare(b.name, "es"));
-    writeLocal(DATA_KEY, data);
-    return { ok: status !== 409, current };
+    const saved = await write(list, item, body);
+    await bring(list);
+    return saved;
   });
+
+/** Several categories at once, `{ item, body }` each: first the ones that are not inside another one. */
+export const saveAll = (steps) =>
+  inTurn(async () => {
+    const isInside = ({ body }) => !!body.parentId;
+    await Promise.all(steps.filter((step) => !isInside(step)).map(({ item, body }) => write("categories", item, body)));
+    await Promise.all(steps.filter(isInside).map(({ item, body }) => write("categories", item, body)));
+    await bring("categories");
+  });
+
+async function write(list, item, body) {
+  const { status, data: answer } = item
+    ? await api("PATCH", `/api/${list}/${item.id}`, { version: item.version, ...body })
+    : await api("POST", `/api/${list}`, { id: crypto.randomUUID(), ...body });
+  if (![200, 201, 409].includes(status)) throw new Error(answer?.error ?? `The server could not save: ${status}`);
+  return { ok: status !== 409, current: status === 409 ? answer.current : answer };
+}
+
+/** The whole list again: a change can reach others, such as the sub-categories of an archived one. */
+async function bring(list) {
+  data[list] = await read(`/api/${list}`);
+  writeLocal(DATA_KEY, data);
+}
 
 export const forget = (id) =>
   inTurn(async () => {

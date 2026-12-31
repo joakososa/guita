@@ -1,6 +1,6 @@
 # ADR-0022: Sub-categories and key words live in the table of categories
 
-- Status: Proposed
+- Status: Accepted (2026-12-31)
 - Date: 2026-12-31
 
 ## Context

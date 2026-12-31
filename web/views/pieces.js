@@ -13,7 +13,11 @@ export const notOnPhone = (what) =>
   html`<p class="meta" id="unknown">${what} no están en el teléfono. ${navigator.onLine ? "Los estoy trayendo…" : "Se ven cuando vuelva la conexión."}</p>`;
 export const orNothing = (rows, text) => (rows.length ? rows : html`<li class="item meta">${text}</li>`);
 export const dot = (category) => html`<span class="dot" style="--c:${category?.color ?? "#8a8d91"}"></span>`;
-export const named = (category) => html`<span class="cat">${dot(category)}<span>${category?.name}</span></span>`;
+/** "Salidas › Amigos" (CAT-07). */
+export const named = (category) => {
+  const parent = categoryOf(category?.parentId);
+  return html`<span class="cat">${dot(category)}<span>${parent && html`<span class="meta">${parent.name} ›</span> `}${category?.name}</span></span>`;
+};
 export const paidWith = ({ method, cardId }) => (method === "card" && cardOf(cardId)?.name) || PAYMENTS[method];
 export const unsent = (expense) =>
   expense.unsent && html` · <b class="pill ${expense.error ? "bad" : "warn"}">${expense.error ? "no se pudo enviar" : "sin enviar"}</b>`;

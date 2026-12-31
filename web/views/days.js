@@ -1,8 +1,9 @@
 // Días: the expenses of each day of a month (DAY-01 to DAY-05).
 
+import { addUp } from "../rules/categories.js";
 import { capital, dayName, daysIn, money, monthName, monthsUntil, today } from "../lib/format.js";
 import { html } from "../lib/html.js";
-import { categoryOf, monthOf, readMonth } from "../store.js";
+import { categoryOf, data, monthOf, readMonth } from "../store.js";
 import { loadScreen, render } from "../shell.js";
 import * as loadView from "./load.js";
 import { notOnPhone, row } from "./pieces.js";
@@ -54,7 +55,7 @@ function chart(days, max) {
   return html`<div class="columns" aria-hidden="true">${all.map((date) => {
       const day = byDate.get(date);
       if (!day?.spentCents) return html`<div></div>`;
-      return html`<div class="spent" style="height:${Math.max(4, (day.spentCents / max) * 100)}%">${day.categories.map(
+      return html`<div class="spent" style="height:${Math.max(4, (day.spentCents / max) * 100)}%">${addUp(day.categories, data.categories).map(
         ({ categoryId, cents }) => html`<i style="--c:${categoryOf(categoryId)?.color ?? "#8a8d91"};flex:${cents} 0 0"></i>`,
       )}</div>`;
     })}</div>

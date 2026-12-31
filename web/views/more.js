@@ -13,7 +13,7 @@ export const title = () => "Más";
 
 const SCREENS = [
   { screen: categories, about: "Sub-categorías, colores y palabras clave" },
-  { screen: cards, about: "Las que reconoce la app cuando cargás" },
+  { screen: cards, about: "Cierres, vencimientos y tope de cuotas" },
   { screen: learned, about: "En qué categoría pone cada cosa" },
   { screen: discarded, about: "Los gastos que sacaste, para restaurarlos" },
 ];

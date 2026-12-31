@@ -3,7 +3,7 @@
 openapi: 3.1.0
 info:
   title: guita
-  version: 1.2.0
+  version: 1.3.0
   description: >-
     Private API of the app. Every answer only has rows of whoever is logged in (ADR-0019). Behind Cloudflare Access: the browser or the MCP client
     sends the Access session and Access adds `Cf-Access-Jwt-Assertion`, which the Worker verifies again (ADR-0004,
@@ -302,6 +302,136 @@ paths:
         "409": { $ref: "#/components/responses/ExpenseConflict" }
         "500": { $ref: "#/components/responses/NotConfigured" }
 
+  /api/expenses.csv:
+    get:
+      operationId: downloadSheet
+      summary: All the expenses in a sheet for Excel, without the discarded ones (DWN-02)
+      responses:
+        "200":
+          description: >-
+            CSV in UTF-8 with a byte order mark, semicolons and decimal commas, which is what Excel opens in Spanish.
+            A text that starts like a formula gets an apostrophe before it.
+          headers: { Cache-Control: { $ref: "#/components/headers/NoStore" } }
+          content:
+            text/csv:
+              schema: { type: string }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "500": { $ref: "#/components/responses/NotConfigured" }
+
+  /api/months/{month}:
+    get:
+      operationId: getMonth
+      summary: The totals of a month and of each of its days (DAY-01 to DAY-05)
+      parameters:
+        - name: month
+          in: path
+          required: true
+          schema: { type: string, pattern: "^\\d{4}-(0[1-9]|1[0-2])$" }
+      responses:
+        "200":
+          description: Calculated each time (ADR-0018). Only the days with some expense, from newest to oldest.
+          headers: { Cache-Control: { $ref: "#/components/headers/NoStore" } }
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Month"
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "500": { $ref: "#/components/responses/NotConfigured" }
+
+  /api/learned:
+    get:
+      operationId: listLearned
+      summary: What the app learned (LRN-04)
+      parameters:
+        - name: since
+          in: query
+          description: >-
+            Only what changed from that moment on, the forgotten ones too: what the phone needs to bring its copy up to
+            date (ADR-0021). Without it, everything in use.
+          schema: { type: string, format: date-time }
+      responses:
+        "200":
+          description: In alphabetical order.
+          headers: { Cache-Control: { $ref: "#/components/headers/NoStore" } }
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Learned" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "500": { $ref: "#/components/responses/NotConfigured" }
+
+  /api/learned/{id}:
+    patch:
+      operationId: forgetLearned
+      summary: Make the app forget it (LRN-04); it can be learned again
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [forgotten]
+              properties:
+                forgotten: { const: true }
+      responses:
+        "200":
+          description: Forgotten, now or before.
+          headers: { Cache-Control: { $ref: "#/components/headers/NoStore" } }
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Learned"
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "500": { $ref: "#/components/responses/NotConfigured" }
+
+  /api/downloads:
+    get:
+      operationId: getLastDownload
+      summary: When the last full download was (DWN-03)
+      responses:
+        "200":
+          description: Null if there was none.
+          headers: { Cache-Control: { $ref: "#/components/headers/NoStore" } }
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [last]
+                additionalProperties: false
+                properties:
+                  last: { type: [string, "null"], format: date-time }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "500": { $ref: "#/components/responses/NotConfigured" }
+    post:
+      operationId: downloadEverything
+      summary: Everything the app keeps of him, in one file (DWN-01); it is recorded as the last download
+      responses:
+        "200":
+          description: The rows of each table as they are in the database (docs/contracts/database.odcs.yaml), enough to rebuild it.
+          headers: { Cache-Control: { $ref: "#/components/headers/NoStore" } }
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Download"
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "500": { $ref: "#/components/responses/NotConfigured" }
+
   /api/notes:
     get:
       operationId: listNotes
@@ -575,6 +705,72 @@ components:
       properties:
         error: { type: string }
         current: { $ref: "#/components/schemas/Expense" }
+    Month:
+      type: object
+      required: [month, count, topDay, days]
+      additionalProperties: false
+      properties:
+        month: { type: string }
+        count: { type: integer, minimum: 0, description: Movements, the ones to complete too (DAY-03) }
+        topDay:
+          description: The most expensive day (DAY-04); null if nothing was spent
+          type: [string, "null"]
+          format: date
+        days:
+          type: array
+          items:
+            type: object
+            required: [date, count, accountCount, outCents, cardCents, spentCents, categories]
+            additionalProperties: false
+            properties:
+              date: { type: string, format: date }
+              count: { type: integer, minimum: 1 }
+              accountCount: { type: integer, minimum: 0, description: "The ones with Mercado Pago, to compare with its history (DAY-02)" }
+              outCents: { type: integer, description: What went out that day in pesos, without cards }
+              cardCents: { type: integer, description: What was paid with a card, apart }
+              spentCents: { type: integer, minimum: 0, description: "Both, without subtracting what he was given back: the height of the chart" }
+              categories:
+                description: What makes up `spentCents`, from more to less
+                type: array
+                items:
+                  type: object
+                  required: [categoryId, cents]
+                  additionalProperties: false
+                  properties:
+                    categoryId: { type: [string, "null"], format: uuid }
+                    cents: { type: integer, minimum: 1 }
+    Learned:
+      type: object
+      required: [id, kind, text, categoryId, ambiguous, forgotten, updatedAt]
+      additionalProperties: false
+      properties:
+        id: { type: string, format: uuid }
+        kind: { enum: [phrase, word] }
+        text: { type: string, description: "Without capitals, accents or punctuation" }
+        categoryId: { type: string, format: uuid }
+        ambiguous: { type: boolean, description: It ended in two categories, so it is not used alone (LRN-02) }
+        forgotten: { type: boolean }
+        updatedAt: { type: string, format: date-time }
+    Download:
+      type: object
+      required: [app, schemaVersion, downloadedAt, tables]
+      additionalProperties: false
+      properties:
+        app: { const: guita }
+        schemaVersion: { type: integer, description: Changes when the tables do }
+        downloadedAt: { type: string, format: date-time }
+        tables:
+          type: object
+          required: [users, categories, cards, expenses, learned, downloads, audit_log]
+          additionalProperties: false
+          properties:
+            users: { type: array, items: { type: object } }
+            categories: { type: array, items: { type: object } }
+            cards: { type: array, items: { type: object } }
+            expenses: { type: array, items: { type: object } }
+            learned: { type: array, items: { type: object } }
+            downloads: { type: array, items: { type: object } }
+            audit_log: { type: array, items: { type: object } }
     Note:
       type: object
       required: [id, text, createdAt, updatedAt, version, deletedAt]

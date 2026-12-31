@@ -1,5 +1,6 @@
 // His expenses (docs/specs/loading.md, docs/specs/expenses.md, docs/specs/dollars.md).
 
+import { daysOf } from "../web/rules/days.js";
 import { pesosOf } from "../web/rules/expense.js";
 import { auditIfChanged } from "./core/audit";
 import { learnFrom } from "./learned";
@@ -106,29 +107,33 @@ const toColumns = (expense: Expense) => ({
 const TO_COMPLETE = `(kind = 'owed' OR detail IS NULL OR category_id IS NULL OR pesos_cents IS NULL
   OR (payment_method = 'card' AND card_id IS NULL))`;
 
-/** The expenses of a month, the ones to complete or the discarded ones, from newest to oldest. */
-export async function listExpenses(
-  { db, userId }: Session,
-  query: { month?: string; state?: string },
-): Promise<{ ok: true; value: Expense[] } | { ok: false; error: "invalid"; message: string }> {
-  const { month, state } = query;
+const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
+type Invalid = { ok: false; error: "invalid"; message: string };
+
+/** The expenses of a month, the ones to complete or the discarded ones: what the app asks for. */
+export async function findExpenses(session: Session, { month, state }: { month?: string; state?: string }): Promise<{ ok: true; value: Expense[] } | Invalid> {
   if ((month === undefined) === (state === undefined)) return invalid("use either month or state");
-  let condition: string;
-  if (month !== undefined) {
-    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) return invalid("month must be like 2027-01");
-    condition = "discarded_at IS NULL AND spent_on BETWEEN ? AND ?";
-  } else if (state === "to_complete") {
-    condition = `discarded_at IS NULL AND ${TO_COMPLETE}`;
-  } else if (state === "discarded") {
-    condition = "discarded_at IS NOT NULL";
-  } else {
-    return invalid("state must be to_complete or discarded");
-  }
+  if (month !== undefined && !MONTH.test(month)) return invalid("month must be like 2027-01");
+  if (state !== undefined && !isOneOf(["to_complete", "discarded"], state)) return invalid("state must be to_complete or discarded");
+  return { ok: true, value: await listExpenses(session, { month, state }) };
+}
+
+/** The totals of a month and of its days (DAY-01 to DAY-05). */
+export async function monthTotals(session: Session, month: string): Promise<{ ok: true; value: { month: string } & ReturnType<typeof daysOf> } | Invalid> {
+  if (!MONTH.test(month)) return invalid("month must be like 2027-01");
+  return { ok: true, value: { month, ...daysOf(await listExpenses(session, { month })) } };
+}
+
+/** From newest to oldest. Without a filter, all the ones that count. */
+export async function listExpenses({ db, userId }: Session, { month, state }: { month?: string; state?: "to_complete" | "discarded" }): Promise<Expense[]> {
+  const conditions = ["user_id = ?", state === "discarded" ? "discarded_at IS NOT NULL" : "discarded_at IS NULL"];
+  if (state === "to_complete") conditions.push(TO_COMPLETE);
+  if (month) conditions.push("spent_on BETWEEN ? AND ?");
   const { results } = await db
-    .prepare(`SELECT * FROM expenses WHERE user_id = ? AND ${condition} ORDER BY spent_on DESC, loaded_at DESC, id`)
+    .prepare(`SELECT * FROM expenses WHERE ${conditions.join(" AND ")} ORDER BY spent_on DESC, loaded_at DESC, id`)
     .bind(userId, ...(month ? [`${month}-01`, `${month}-31`] : []))
     .all<Row>();
-  return { ok: true, value: results.map(fromRow) };
+  return results.map(fromRow);
 }
 
 async function find({ db, userId }: Session, id: string): Promise<Expense | null> {
@@ -243,7 +248,7 @@ function lessons(session: Session, expense: Expense, isDebt: boolean): D1Prepare
 
 // ---------- checking what arrives ----------
 
-type Read = { ok: true; data: Data; isDebt: boolean } | { ok: false; error: "invalid"; message: string };
+type Read = { ok: true; data: Data; isDebt: boolean } | Invalid;
 
 /** `base` with what was sent on top, or what is wrong with it. */
 async function readData({ db, userId }: Session, input: Record<string, unknown>, base: Data): Promise<Read> {

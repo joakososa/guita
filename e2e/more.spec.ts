@@ -184,7 +184,7 @@ test.describe("with his lists", () => {
     const { tables } = JSON.parse(await readFile(await everything.path(), "utf8"));
     expect(tables.expenses.map(({ detail }: { detail: string }) => detail)).toContain(what);
     expect(sheet.suggestedFilename()).toMatch(/^guita-gastos-.*\.csv$/);
-    expect(await readFile(await sheet.path(), "utf8")).toContain(`;${what};Amigos;7000,00;`);
+    expect(await readFile(await sheet.path(), "utf8")).toContain(`;${what};Amigos;;7000,00;`);
   });
 
   test("DWN-03 after more than a week without a copy, Cargar reminds him", async ({ page }) => {

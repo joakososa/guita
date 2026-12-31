@@ -62,10 +62,10 @@ const NUMBER_WORDS = new Map(
 export function readPhrase(text, context) {
   const tokens = tokenize(text);
   // The order matters: a day or a number of instalments must not be taken for the amount.
-  const installments = takeInstallments(tokens);
+  const { installments, eachAt } = takeInstallments(tokens);
   const date = takeDate(tokens, context.today);
-  const payment = takePayment(tokens, context.cards, installments ?? 1);
-  const amount = takeAmount(tokens);
+  const payment = takePayment(tokens, context.cards, installments);
+  const amount = takeAmount(tokens, installments, eachAt);
   const debt = takeDebt(tokens);
 
   /** @type {Reading} */
@@ -76,7 +76,7 @@ export function readPhrase(text, context) {
     categoryFrom: null,
     date,
     payment,
-    installments: installments ?? 1,
+    installments,
     missing: [],
   };
   if (debt) {
@@ -133,16 +133,21 @@ function back(tokens, from, words) {
 
 // ---------- instalments, date and payment ----------
 
-/** @param {Token[]} tokens @returns {number | null} */
+/**
+ * `eachAt` is where the amount of each instalment is said ("3 cuotas de 20 mil"), or null.
+ * @param {Token[]} tokens
+ * @returns {{ installments: number, eachAt: number | null }}
+ */
 function takeInstallments(tokens) {
   for (let i = 1; i < tokens.length; i++) {
     if (!["cuota", "cuotas"].includes(wordAt(tokens, i))) continue;
     const count = smallInteger(wordAt(tokens, i - 1));
     if (count < 1) continue;
-    use(tokens, back(tokens, i - 1, ["en"]), i + 1);
-    return count;
+    const eachAt = wordAt(tokens, i + 1) === "de" && numberAt(tokens, i + 2) ? i + 2 : null;
+    use(tokens, back(tokens, i - 1, ["en"]), eachAt ?? i + 1);
+    return { installments: count, eachAt };
   }
-  return null;
+  return { installments: 1, eachAt: null };
 }
 
 /** @param {Token[]} tokens @param {string} today @returns {string} */
@@ -275,8 +280,8 @@ function nameLength(tokens, at, name) {
 
 // ---------- amount ----------
 
-/** @param {Token[]} tokens @returns {Amount | null} */
-function takeAmount(tokens) {
+/** @param {Token[]} tokens @param {number} installments @param {number | null} eachAt @returns {Amount | null} */
+function takeAmount(tokens, installments, eachAt) {
   /** @type {Candidate[]} */
   const candidates = [];
   for (let i = 0; i < tokens.length; ) {
@@ -285,15 +290,25 @@ function takeAmount(tokens) {
     i = candidate ? candidate.to : i + 1;
   }
   // The one in dollars, then the marked one, then the largest.
-  const best = candidates.sort(
+  candidates.sort(
     (a, b) => Number(b.dollars) - Number(a.dollars) || Number(b.marked) - Number(a.marked) || b.value - a.value,
-  )[0];
+  );
+  const each = candidates.find((candidate) => candidate.from === eachAt);
+  const best = each ?? candidates[0];
   if (!best) return null;
-  const bare = !best.marked && !best.dollars && !best.exact;
-  const cents = Math.round(best.value * (bare && best.value < 100 ? 1000 : 1) * 100);
+  const cents = centsOf(best) * (each ? installments : 1);
   if (cents <= 0 || !Number.isSafeInteger(cents)) return null;
   use(tokens, best.from, best.to);
+  // "60 mil en 3 cuotas de 20 mil" says the total twice.
+  const total = each && candidates.find((candidate) => candidate !== each && centsOf(candidate) === cents);
+  if (total) use(tokens, total.from, total.to);
   return { cents, currency: best.dollars ? "USD" : "ARS" };
+}
+
+/** A bare number under 100 is in thousands (PHR-02). @param {Candidate} candidate */
+function centsOf({ value, marked, dollars, exact }) {
+  const inThousands = !marked && !dollars && !exact && value < 100;
+  return Math.round(value * (inThousands ? 1000 : 1) * 100);
 }
 
 /** The number that starts at a position, with its "$", "mil", "pesos" or "dólares". @param {Token[]} tokens @param {number} start @returns {Candidate | null} */

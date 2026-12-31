@@ -15,8 +15,22 @@ spec tests are in the other files of this folder.
 | `database.odcs.yaml` | `test/contract-db.test.ts` | the contract is valid ODCS v3.2.0 | The file validates against the official ODCS JSON Schema (`test/schemas/`) |
 | `database.odcs.yaml` | `test/contract-db.test.ts` | the migrations create exactly the tables of the contract | No table is missing from either side |
 | `database.odcs.yaml` | `test/contract-db.test.ts` | `<table>`: columns, types, required, primary key and defaults match the contract | For each table, the real columns equal the contract's, in order, with the same type, nullability, key and default |
-| `database.odcs.yaml` | `test/contract-db.test.ts` | `<table>`: indexes match the contract | The created indexes and their columns equal the contract's |
+| `database.odcs.yaml` | `test/contract-db.test.ts` | `<table>`: indexes match the contract | The created indexes, their columns and whether they are unique equal the contract's |
+| `database.odcs.yaml` | `test/contract-db.test.ts` | `<table>`: references to other tables match the contract | Each reference of the contract is a foreign key of the table, and there are no others |
+| `database.odcs.yaml` | `test/contract-db.test.ts` | `<table>`: the database itself refuses any value out of the contract's lists | Each column with a list of values has a CHECK with exactly that list |
 | `database.odcs.yaml` | `test/contract-db.test.ts` | audit_log.actor accepts only the contract's values | The CHECK constraint allows exactly the contract's `enum` |
+
+The rules the tables of `guita` keep by themselves, whatever the code does, are in `test/database.test.ts`:
+
+| Requirement | Test | What it proves |
+| --- | --- | --- |
+| LOAD-04 (what is missing goes to complete) | LOAD-04 an expense with nothing but its phrase and day can be kept | A phrase the app did not understand is never lost |
+| LOAD-08 (card and instalments) | LOAD-08 a card only goes with a card payment, and there is at least one instalment | A cash expense cannot carry a card, nor 0 instalments |
+| CAT-05 (no repeated names) | CAT-05 one person cannot have two categories with the same name, and two people can | The rule is per person |
+| CAT-06 (Deuda and Cargos de tarjeta always exist) | CAT-06 Deuda is only one and cannot be archived | Neither a second one nor archiving it is accepted |
+| USD-01 (dollars keep their rate) | USD-01 an expense in pesos has no dollar rate | A rate only goes with dollars |
+| ADR-0019 (every row has an owner) | ADR-0019 no row belongs to somebody who does not exist · there is one user per email | |
+| ADR-0021 (what the app learns) | ADR-0021 the same word is learned in one row | What is learned does not pile up |
 
 Checked by hand once (2026-12-13), to see that the tests fail for the right reason: adding a required field to
 `Note`, documenting a status nobody returns, changing the default of `notes.version` and swapping the columns of

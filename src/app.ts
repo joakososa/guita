@@ -1,6 +1,7 @@
 import { Hono, type Context } from "hono";
 import type { JWTVerifyGetKey } from "jose";
 import { requireAccess, type AccessBindings, type AccessIdentity } from "./core/access";
+import { createExpense, listExpenses, updateExpense } from "./expenses";
 import { cards, categories } from "./lists";
 import { handleMcp } from "./mcp";
 import { createNote, listNotes, updateNote } from "./notes";
@@ -81,6 +82,20 @@ export function createApp(deps: AppDeps) {
       return reply(c, await list.update(await session(c), c.req.param("id"), body));
     });
   }
+
+  app.get("/api/expenses", async (c) => reply(c, await listExpenses(await session(c), c.req.query())));
+
+  app.post("/api/expenses", async (c) => {
+    const body = await readJson(c.req.raw);
+    if (!body) return c.json({ error: "Body must be a JSON object" }, 400);
+    return reply(c, await createExpense(await session(c), body));
+  });
+
+  app.patch("/api/expenses/:id", async (c) => {
+    const body = await readJson(c.req.raw);
+    if (!body) return c.json({ error: "Body must be a JSON object" }, 400);
+    return reply(c, await updateExpense(await session(c), c.req.param("id"), body));
+  });
 
   app.get("/api/notes", async (c) => c.json(await listNotes(c.env.DB)));
 

@@ -1,6 +1,7 @@
 // Cargar: a phrase becomes an expense (LOAD-01 to LOAD-09). The same facts are used to complete or change one that was
 // already saved (LOAD-05, MOV-01).
 
+import { tree } from "../rules/categories.js";
 import { valuesOf } from "../rules/draft.js";
 import { readFigures } from "../rules/phrase.js";
 import { capital, dayName, figures, money, today } from "../lib/format.js";
@@ -11,6 +12,8 @@ import * as downloads from "./downloads.js";
 import { named, orNothing, paidWith, PAYMENTS, row, unsent } from "./pieces.js";
 
 const EXAMPLES = ["14 mil, pollo con papas, amigos", "zapatillas 3 cuotas de 20 mil", "20 dólares, curso online", "Ayer 9500 taxi, efectivo"];
+/** Where the category came from, when he did not say it (PHR-09). */
+const FROM = { learned: "aprendida", keyword: "por palabra clave" };
 const BANKS = { bancor: "Bancor", ciudad: "Ciudad" };
 
 export const key = "load";
@@ -77,7 +80,7 @@ function understood() {
     <div class="facts">
       ${currency === "USD" && amount && fact("rate", "Cotización", rate ? rateText(rate) : "¿A cuánto está?", !rate)}
       ${fact("detail", "Detalle", detail ?? "¿Qué fue?", !detail)}
-      ${fact("categoryId", "Categoría", categoryId ? html`${named(store.categoryOf(categoryId))}${categoryFrom === "learned" && html` <span class="meta">aprendida</span>`}` : "Elegí una", !categoryId)}
+      ${fact("categoryId", "Categoría", categoryId ? html`${named(store.categoryOf(categoryId))}${FROM[categoryFrom] && html` <span class="meta">${FROM[categoryFrom]}</span>`}` : "Elegí una", !categoryId)}
       ${fact("date", "Fecha", capital(dayName(date, today())))}
       ${fact("payment", "Forma de pago", payment.method === "card" && !payment.cardId ? "¿Con qué tarjeta?" : paidWith(payment), missing.includes("card"))}
       ${payment.method === "card" && fact("installments", "Cuotas", installments === 1 ? "1 pago" : `${installments}${amount ? ` de ${money(Math.round(amount.cents / installments), currency)}` : ""}`)}
@@ -183,9 +186,11 @@ const EDITORS = {
     field("Cuotas", html`inputmode="numeric" autocomplete="off"`, installments, (text) => /^[1-9]\d?$/.test(text) && { installments: Number(text) }),
   categoryId: ({ categoryId }) =>
     openSheet(html`<h2>¿En qué categoría va?</h2>
-      <div class="row">${store.data.categories
-        .filter((category) => category.id === categoryId || (!category.archivedAt && category.role !== "card_charges"))
-        .map((category) => html`<button type="button" class="btn" data-act="category" data-id="${category.id}" aria-pressed="${category.id === categoryId}">${named(category)}</button>`)}</div>`),
+      ${tree(store.data.categories.filter((category) => category.id === categoryId || (!category.archivedAt && category.role !== "card_charges"))).map(
+        ({ category, inside }) => html`<div class="row family">${[category, ...inside].map(
+          (one) => html`<button type="button" class="btn" data-act="category" data-id="${one.id}" aria-pressed="${one.id === categoryId}">${one === category ? named(one) : one.name}</button>`,
+        )}</div>`,
+      )}`),
   payment: ({ payment }) =>
     openSheet(html`<h2>¿Cómo lo pagaste?</h2>
       <div class="row">

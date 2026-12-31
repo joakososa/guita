@@ -117,7 +117,7 @@ export function start(screens) {
   ({ tabs, more } = screens);
   $("#sheet").addEventListener("submit", (event) => {
     event.preventDefault();
-    const wrong = onSheet?.($("#sheet input").value, new FormData(event.target));
+    const wrong = onSheet?.($("#sheet input, #sheet textarea").value, new FormData(event.target));
     if (!wrong) return closeSheet();
     $("#sheet [data-error]").textContent = wrong;
     $("#sheet [data-error]").hidden = false;

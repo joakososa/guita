@@ -32,7 +32,7 @@ Goal, not a promise: deliveries 1 and 2 by 2027-01-04, the first payday of the y
 | 8 | The notes example goes: server, MCP tools, specs; the PWA spec speaks of expenses | In review | 7b, 7c |
 | 8b | Sub-categories and key words (CAT-07, CAT-09): specs, database, API | In review | 8 |
 | 8c | Rules: key words in the phrase (PHR-09), totals per category (CAT-08), his list as text (CAT-10) | In review | 8b |
-| 8d | The same, on the screens | To do | 8c |
+| 8d | The same, on the screens | In review | 8c |
 | 9 | Workers Builds and secrets, by Joaquin (README, Setup 4 to 6); the app on his phone. **Delivery 1 in use** | To do | 2, 6, 8d |
 | 10 | Specs and contracts of delivery 2 | To do | 3 |
 | 11 | Month rules: spent, left, suggested, where the spending should be by today | To do | 10 |

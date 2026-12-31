@@ -20,16 +20,16 @@ Goal, not a promise: deliveries 1 and 2 by 2027-01-04, the first payday of the y
 | 1 | Rename `ping` to `guita`: configuration, `AGENTS.md`, README, this plan | Done (#1, 2026-12-28) | — |
 | 2 | Cloudflare, by Joaquin: D1 database, Access application (README, Setup 1 and 3); its database id in `wrangler.jsonc` | Created 2026-12-28; the id in review with 3 | — |
 | 3 | Specs of delivery 1 (approved 2026-12-28), ADRs of the technical decisions, design rules | Done (#2, 2026-12-31) | — |
-| 3b | Database of delivery 1: contract and tables; spec of his cards (CARD-01, approved 2026-12-31) | In review | 3 |
-| 4 | Reading a phrase (amount, currency, date, card, category), with its tests | In review | 3 |
-| 5 | API with its contract: users, categories and cards | In review | 3b |
-| 5b | API: expenses and what the app learns from them | In review | 4, 5 |
-| 5c | API: totals per day and month, what was learned (see, forget), downloads | In review | 5b |
-| 6 | Dollar rate (Bancor and Ciudad) | In review | 3b |
-| 7 | Screens: visual base and Cargar | In review | 5b, 6 |
-| 7b | Screens: Días and Descartados (and the menu Más, where it lives) | In review | 5c, 7 |
-| 7c | Screens: Más (categories, cards, what was learned, downloads) and the categories of the first time | In review | 5c, 7 |
-| 8 | The notes example goes: server, MCP tools, specs; the PWA spec speaks of expenses | In review | 7b, 7c |
+| 3b | Database of delivery 1: contract and tables; spec of his cards (CARD-01, approved 2026-12-31) | Done | 3 |
+| 4 | Reading a phrase (amount, currency, date, card, category), with its tests | Done | 3 |
+| 5 | API with its contract: users, categories and cards | Done | 3b |
+| 5b | API: expenses and what the app learns from them | Done | 4, 5 |
+| 5c | API: totals per day and month, what was learned (see, forget), downloads | Done | 5b |
+| 6 | Dollar rate (Bancor and Ciudad) | Done | 3b |
+| 7 | Screens: visual base and Cargar | Done | 5b, 6 |
+| 7b | Screens: Días and Descartados (and the menu Más, where it lives) | Done | 5c, 7 |
+| 7c | Screens: Más (categories, cards, what was learned, downloads) and the categories of the first time | Done | 5c, 7 |
+| 8 | The notes example goes: server, MCP tools, specs; the PWA spec speaks of expenses | Done | 7b, 7c |
 | 8b | Sub-categories and key words (CAT-07, CAT-09): specs, database, API | In review | 8 |
 | 8c | Rules: key words in the phrase (PHR-09), totals per category (CAT-08), his list as text (CAT-10) | In review | 8b |
 | 8d | The same, on the screens | In review | 8c |

@@ -7,6 +7,7 @@ spec tests are in the other files of this folder.
 | --- | --- | --- | --- |
 | `openapi.yaml` | `test/contract-api.test.ts` | GET /api/me: 200, 401, 403 and 500 match the contract | Each answer of `/api/me` has a documented status, the `no-store` header and a body that matches its schema |
 | `openapi.yaml` | `test/contract-api.test.ts` | /api/categories and /api/cards: every answer matches the contract | Listing, adding and changing: right, repeated, wrong, out of date, unknown and refused |
+| `openapi.yaml` | `test/contract-api.test.ts` | /api/expenses: every answer matches the contract | Saving, listing and changing: right, repeated, wrong, out of date, unknown and refused |
 | `openapi.yaml` | `test/contract-api.test.ts` | GET /api/notes: 200, 401, 403 and 500 match the contract | Same for the notes listing |
 | `openapi.yaml` | `test/contract-api.test.ts` | POST /api/notes: 201, 200, 400, 409, 401, 403 and 500 match the contract | Same for creating: new, repeated, conflicting, invalid and refused |
 | `openapi.yaml` | `test/contract-api.test.ts` | PATCH /api/notes/{id}: 200, 400, 404, 409, 401, 403 and 500 match the contract | Same for updating: current, stale and missing version, unknown note, refused |

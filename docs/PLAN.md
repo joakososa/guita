@@ -21,7 +21,7 @@ Goal, not a promise: deliveries 1 and 2 by 2027-01-04, the first payday of the y
 | 2 | Cloudflare, by Joaquin: D1 database, Access application (README, Setup 1 and 3); its database id in `wrangler.jsonc` | Created 2026-12-28; the id in review with 3 | — |
 | 3 | Specs of delivery 1 (approved 2026-12-28), ADRs of the technical decisions, design rules | In review | — |
 | 3b | Contracts of delivery 1: database and API | To do | 3 |
-| 4 | Reading a phrase (amount, currency, date, card, category), with its tests | To do | 3 |
+| 4 | Reading a phrase (amount, currency, date, card, category), with its tests | In review | 3 |
 | 5 | Database and API: expenses, categories, learned words, download | To do | 3b |
 | 6 | Dollar rate (Bancor and Ciudad) | To do | 3 |
 | 7 | Screens: visual base, Cargar, Días, Más | To do | 4, 5 |

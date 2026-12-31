@@ -1,0 +1,22 @@
+# Tests: cards, instalments and due dates (`docs/specs/credit.md`)
+
+When each payment is due and in which month it counts, in `test/credit.test.ts`, on the pure rules of
+`web/rules/credit.js` (ADR-0016). What is saved comes with row 16 of the plan, and the screens with row 17.
+
+| Requirement | Test | What it proves |
+| --- | --- | --- |
+| CRED-01 (a card purchase counts in the month it is paid) | CRED-01, CRED-04 the example of the spec… | The table of the spec, payment by payment; each purchase keeps its category |
+| CRED-02 (closing and due day of each card) | CRED-02, CRED-09 a purchase of… closes on… and is due on… | Also from one year to the next |
+| | CRED-02 a card can be due in the same month it closes… | A day 31 in February |
+| | CRED-02 when he edits the dates… | The previous statements keep their dates |
+| CRED-03 (recurring expenses) | CRED-03 it repeats every month until he stops it… · a new amount holds from its month on · without a day it has no date · without a date it counts once… | |
+| CRED-04 (dollars have their own date) | CRED-01, CRED-04 the example… · CRED-04 without a day for the dollars… | |
+| CRED-06 (the statement), only its taxes and charges | CRED-06 the taxes and charges he copies… | |
+| CRED-08 (a payment counts in the month he makes it) | CRED-08 the day he paid it, or the due day until then | |
+| CRED-09 (the closing day still goes in) | with CRED-02 | |
+| CRED-11 (a card without dates) | CRED-11 a card without dates has no payments · CRED-11 the first dates also hold… | |
+| CRED-13 (the cents left go in the first instalment) | CRED-13 the cents left… · CRED-13 whatever the amount… | 300 invented purchases: the sum is always the total |
+| CRED-14 (instalments from before Guita) | CRED-14 … start in the statement he said… | |
+| CRED-15 (dollars paid together) | CRED-04, CRED-15 when he says what the dollars cost… · CRED-15 whatever they cost… | The example of the spec; no cent is lost |
+| CRED-17 (the amount of that month only) | CRED-17 the amount he corrects when paying… | |
+| CRED-19 (a late payment) | CRED-19 what was not paid goes to the new month by itself | |

@@ -13,6 +13,7 @@ const SHELL = [
   "/lib/format.js",
   "/lib/html.js",
   "/rules/categories.js",
+  "/rules/credit.js",
   "/rules/days.js",
   "/rules/download.js",
   "/rules/draft.js",

@@ -25,6 +25,14 @@ test("PWA-01 has what Chrome needs to offer installing it", async ({ page, reque
   await expect.poll(() => page.evaluate(async () => !!(await navigator.serviceWorker.getRegistration()))).toBe(true);
 });
 
+test("PWA-01 asks for the manifest with the session, so that Access lets the icons through", async ({ page }) => {
+  // Given the app behind Access, which answers any request without its cookie with the login page
+  // When the browser opens the app
+  await open(page);
+  // Then the manifest is asked for with cookies, which browsers leave out of it by default
+  await expect(page.locator('link[rel="manifest"]')).toHaveAttribute("crossorigin", "use-credentials");
+});
+
 test("PWA-02 shows what it last knew at once, then refreshes", async ({ page }) => {
   const what = unique("Guardado");
   await open(page);

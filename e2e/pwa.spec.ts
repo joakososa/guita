@@ -16,7 +16,12 @@ test("PWA-01 has what Chrome needs to offer installing it", async ({ page, reque
   const sizes = manifest.icons.map((i: { sizes: string }) => i.sizes);
   expect(sizes).toEqual(expect.arrayContaining(["192x192", "512x512"]));
   expect(manifest.icons.some((i: { purpose?: string }) => i.purpose === "maskable")).toBe(true);
-  for (const icon of manifest.icons) expect((await request.get(icon.src)).ok()).toBe(true);
+  // The tab and the home screen show the same drawing: every icon exists and is what it says it is.
+  const inPage = await page.locator('link[rel="icon"], link[rel="apple-touch-icon"]').evaluateAll((links) => links.map((link) => link.getAttribute("href")!));
+  expect(inPage).toContain("/icons/favicon.svg");
+  for (const src of [...inPage, ...manifest.icons.map((icon: { src: string }) => icon.src)]) {
+    expect((await request.get(src)).headers()["content-type"], src).toContain(src.endsWith(".svg") ? "image/svg+xml" : "image/png");
+  }
   await expect.poll(() => page.evaluate(async () => !!(await navigator.serviceWorker.getRegistration()))).toBe(true);
 });
 

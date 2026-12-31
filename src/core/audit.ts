@@ -8,6 +8,8 @@ export type Actor = "pwa" | "mcp" | "script";
 export type Operation = "create" | "update" | "delete";
 
 export interface AuditEntry {
+  /** Whose change it was (ADR-0019). Only the template's notes example leaves it out. */
+  userId?: string;
   changedAt: string;
   actor: Actor;
   operation: Operation;
@@ -23,8 +25,8 @@ const toJson = (value: unknown): string | null => (value === null || value === u
 export function auditIfChanged(db: D1Database, entry: AuditEntry): D1PreparedStatement {
   return db
     .prepare(
-      `INSERT INTO audit_log (changed_at, actor, operation, entity, entity_id, before_json, after_json)
-       SELECT ?, ?, ?, ?, ?, ?, ? WHERE changes() = 1`,
+      `INSERT INTO audit_log (changed_at, actor, operation, entity, entity_id, before_json, after_json, user_id)
+       SELECT ?, ?, ?, ?, ?, ?, ?, ? WHERE changes() = 1`,
     )
     .bind(
       entry.changedAt,
@@ -34,5 +36,6 @@ export function auditIfChanged(db: D1Database, entry: AuditEntry): D1PreparedSta
       entry.entityId,
       toJson(entry.before),
       toJson(entry.after),
+      entry.userId ?? null,
     );
 }

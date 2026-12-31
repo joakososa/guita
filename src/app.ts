@@ -1,8 +1,11 @@
-import { Hono } from "hono";
+import { Hono, type Context } from "hono";
 import type { JWTVerifyGetKey } from "jose";
 import { requireAccess, type AccessBindings, type AccessIdentity } from "./core/access";
+import { cards, categories } from "./lists";
 import { handleMcp } from "./mcp";
-import { createNote, listNotes, updateNote, type Note, type Result } from "./notes";
+import { createNote, listNotes, updateNote } from "./notes";
+import type { Result } from "./result";
+import { openSession } from "./users";
 
 export interface Bindings extends AccessBindings {
   DB: D1Database;
@@ -46,8 +49,8 @@ export function createApp(deps: AppDeps) {
   // Stateless: no SSE stream to open (GET) and no session to close (DELETE) (MCP-04).
   app.all("/mcp", (c) => c.json({ error: "Method not allowed" }, 405, { Allow: "POST" }));
 
-  const reply = (c: { json: (body: unknown, status?: number) => Response }, result: Result<Note>, okStatus = 200) => {
-    if (result.ok) return c.json(result.value, result.created ? 201 : okStatus);
+  const reply = (c: { json: (body: unknown, status?: number) => Response }, result: Result<unknown>) => {
+    if (result.ok) return c.json(result.value, result.created ? 201 : 200);
     switch (result.error) {
       case "invalid":
         return c.json({ error: result.message }, 400);
@@ -58,7 +61,26 @@ export function createApp(deps: AppDeps) {
     }
   };
 
+  const session = (c: Context<AppEnv>) => openSession(c.env.DB, c.var.identity.email, "pwa");
+
   app.get("/api/me", (c) => c.json({ email: c.var.identity.email }));
+
+  for (const [path, list] of [
+    ["/api/categories", categories],
+    ["/api/cards", cards],
+  ] as const) {
+    app.get(path, async (c) => c.json(await list.list(await session(c))));
+    app.post(path, async (c) => {
+      const body = await readJson(c.req.raw);
+      if (!body) return c.json({ error: "Body must be a JSON object" }, 400);
+      return reply(c, await list.create(await session(c), body));
+    });
+    app.patch(`${path}/:id`, async (c) => {
+      const body = await readJson(c.req.raw);
+      if (!body) return c.json({ error: "Body must be a JSON object" }, 400);
+      return reply(c, await list.update(await session(c), c.req.param("id"), body));
+    });
+  }
 
   app.get("/api/notes", async (c) => c.json(await listNotes(c.env.DB)));
 

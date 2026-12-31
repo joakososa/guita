@@ -98,7 +98,7 @@ export function hideToast() {
 
 // ---------- sheet ----------
 
-/** Something to choose or to write over the screen. `submit` gets what he wrote and says whether it is right. */
+/** Something to choose or to write over the screen. `submit` gets what he wrote and says what is wrong, if anything. */
 export function openSheet(content, submit) {
   hideToast();
   onSheet = submit ?? null;
@@ -110,14 +110,17 @@ export function openSheet(content, submit) {
 
 export const closeSheet = () => $("#sheet").close();
 
+export const leaveMore = () => show(lastTab);
+
 /** The screens with a tab, each with its `label` and `icon`, and the one of "Más". */
 export function start(screens) {
   ({ tabs, more } = screens);
   $("#sheet").addEventListener("submit", (event) => {
     event.preventDefault();
-    const right = onSheet?.($("#sheet input").value);
-    const error = $("#sheet [data-error]");
-    if (!right && error) error.hidden = false;
+    const wrong = onSheet?.($("#sheet input").value, new FormData(event.target));
+    if (!wrong) return closeSheet();
+    $("#sheet [data-error]").textContent = wrong;
+    $("#sheet [data-error]").hidden = false;
   });
   $("#sheet").addEventListener("click", (event) => {
     if (event.target === $("#sheet")) closeSheet();
@@ -129,7 +132,7 @@ export function start(screens) {
     if (act === "close") return closeSheet();
     if (act === "tab") return show(tabs.find(({ key }) => key === button.dataset.key).screen);
     if (act === "more") return show(more);
-    if (act === "closeMore") return show(lastTab);
+    if (act === "closeMore") return leaveMore();
     if (act === "undo") {
       const undo = onUndo;
       hideToast();

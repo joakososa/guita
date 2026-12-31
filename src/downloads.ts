@@ -17,7 +17,10 @@ export async function downloadEverything({ db, userId }: Session) {
   // A batch is a transaction: the tables agree with each other.
   const results = await db.batch<Record<string, unknown>>([
     db.prepare("INSERT INTO downloads (id, user_id, downloaded_at) VALUES (?, ?, ?)").bind(crypto.randomUUID(), userId, downloadedAt),
-    ...TABLES.map((table) => db.prepare(`SELECT * FROM ${table} WHERE ${table === "users" ? "id" : "user_id"} = ?`).bind(userId)),
+    ...TABLES.map((table) =>
+      // The categories go before their sub-categories, which point to them.
+      db.prepare(`SELECT * FROM ${table} WHERE ${table === "users" ? "id" : "user_id"} = ?${table === "categories" ? " ORDER BY parent_id IS NOT NULL" : ""}`).bind(userId),
+    ),
   ]);
   const tables = Object.fromEntries(TABLES.map((table, i) => [table, results[i + 1]!.results]));
   return { app: "guita", schemaVersion: SCHEMA_VERSION, downloadedAt, tables };
@@ -28,16 +31,23 @@ export async function lastDownload({ db, userId }: Session): Promise<{ last: str
 }
 
 const METHODS = { account: "Mercado Pago", cash: "Efectivo", card: "Tarjeta" };
-const HEADER = ["Fecha", "Detalle", "Categoría", "Monto", "Moneda", "Cotización", "En pesos", "Medio de pago", "Tarjeta", "Cuotas", "Estado", "Frase"];
+const HEADER = ["Fecha", "Detalle", "Categoría", "Sub-categoría", "Monto", "Moneda", "Cotización", "En pesos", "Medio de pago", "Tarjeta", "Cuotas", "Estado", "Frase"];
 
 /** The expenses that count, from oldest to newest, as Excel opens them in Spanish. */
 export async function expensesSheet(session: Session): Promise<string> {
   const [expenses, itsCategories, itsCards] = await Promise.all([listExpenses(session, {}), categories.list(session), cards.list(session)]);
-  const names = new Map([...itsCategories, ...itsCards].map(({ id, name }) => [id, name]));
+  const names = new Map(itsCards.map(({ id, name }) => [id, name]));
+  const byId = new Map(itsCategories.map((category) => [category.id, category]));
+  /** The names of the category and of the sub-category, if it is in one. */
+  const place = (id: string | null) => {
+    const one = byId.get(id ?? "");
+    const parent = byId.get(one?.parentId ?? "");
+    return parent ? [parent.name, one!.name] : [one?.name, ""];
+  };
   const lines = expenses.reverse().map((expense) => [
     expense.date,
     text(expense.detail),
-    text(names.get(expense.categoryId ?? "")),
+    ...place(expense.categoryId).map(text),
     money(expense.amount?.cents),
     expense.amount?.currency ?? "",
     money(expense.rate?.cents),

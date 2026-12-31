@@ -1,6 +1,6 @@
 # Spec: Understanding the phrase (`PHR`)
 
-- Status: Approved by Joaquin (2026-12-28; PHR-09 and PHR-13 on 2026-12-31), delivery 1
+- Status: Approved by Joaquin (2026-12-28; PHR-13 and the new order of PHR-09 on 2026-12-31), delivery 1
 - Decisions: ADR-0016 (Money rules in one module shared by the phone and the server), ADR-0021 (What the app learns: one row per phrase and per word)
 - Tests: recorded in `docs/tests/phrase.md` (with the code)
 
@@ -18,7 +18,7 @@ Spanish; all the examples are invented.
 | PHR-06 | The date is today unless he says another one: "ayer", "anteayer", "el 5", "5/12", "el 5 de diciembre". It is never in the future: "el 28", said on January 5, is December 28. |
 | PHR-07 | The payment method is the Mercado Pago account unless he names another: cash or any of his cards. "Mercado Pago" alone is the account; "tarjeta Mercado Pago" is the card. |
 | PHR-08 | "En 3 cuotas" is understood. If he did not name a card, the app asks which one. |
-| PHR-09 | The category comes, in this order, from the one he names and from what the app learned (`LRN`). If nothing matches, the app asks for it. |
+| PHR-09 | The category comes, in this order, from the one he names, from a whole phrase the app learned (`LRN`), from his key words (CAT-09) and from the loose words it learned. If nothing matches, the app asks for it. Example: with "Pepi" as a key word of Citas, "regalo para Pepi" proposes Citas; he corrects it to Regalos once, and the next time that phrase goes to Regalos, while "Pepi" is still from Citas. |
 | PHR-10 | The detail is what is left of the phrase, without "gasté", "compré" or "pagué" at the start. |
 | PHR-11 | What was understood is updated while he types, without connection and without AI. |
 | PHR-12 | Until delivery 4 brings the debts per person: "le presté 30 mil a Caro" adds $30.000 to the category Deuda; "Juan me devolvió 15 mil" subtracts $15.000 there; "le debo 50 mil a Pablo" moved no money yet, so it stays to complete (LOAD-04). |

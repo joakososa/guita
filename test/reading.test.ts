@@ -185,6 +185,9 @@ describe("Downloads", () => {
     await save({ payment: { method: "card", cardId: card }, installments: 3, detail: "Zapatillas" });
     await forget((await learned())[0]!);
     await me.call("POST", "/api/downloads");
+    // One of his categories inside another one that was created later
+    const { id: outings } = (await me.call("POST", "/api/categories", { name: "Salidas", color: "#112233", keywords: ["Pepi"] })).body;
+    expect((await me.call("PATCH", `/api/categories/${amigos}`, { version: 1, parentId: outings })).status).toBe(200);
     // And another person with their own
     await save({ categoryId: null }, await newPerson());
     // When he downloads it
@@ -233,10 +236,10 @@ describe("Downloads", () => {
     expect(res.headers.get("Content-Type")).toBe("text/csv; charset=utf-8");
     expect(res.headers.get("Content-Disposition")).toMatch(/^attachment; filename="guita-gastos-\d{4}-\d\d-\d\d\.csv"$/);
     expect(res.text.replace(/^\uFEFF/, "").trimEnd().split("\r\n")).toEqual([
-      "Fecha;Detalle;Categoría;Monto;Moneda;Cotización;En pesos;Medio de pago;Tarjeta;Cuotas;Estado;Frase",
-      "2027-01-01;Pollo;Amigos;12345,50;ARS;;12345,50;Tarjeta;Tarjeta inventada;3;;14 mil pollo",
-      '2027-01-02;Curso;Amigos;10,00;USD;1515,50;15155,00;Mercado Pago;;1;;"10 dólares; ""curso"""',
-      "2027-01-03;;;;;;;Mercado Pago;;1;A completar;algo",
+      "Fecha;Detalle;Categoría;Sub-categoría;Monto;Moneda;Cotización;En pesos;Medio de pago;Tarjeta;Cuotas;Estado;Frase",
+      "2027-01-01;Pollo;Amigos;;12345,50;ARS;;12345,50;Tarjeta;Tarjeta inventada;3;;14 mil pollo",
+      '2027-01-02;Curso;Amigos;;10,00;USD;1515,50;15155,00;Mercado Pago;;1;;"10 dólares; ""curso"""',
+      "2027-01-03;;;;;;;;Mercado Pago;;1;A completar;algo",
     ]);
   });
 

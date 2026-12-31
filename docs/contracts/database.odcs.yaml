@@ -5,7 +5,7 @@ apiVersion: v3.2.0
 kind: DataContract
 id: guita-d1
 name: guita
-version: 2.0.0
+version: 2.1.0
 status: active
 description:
   purpose: >-
@@ -61,7 +61,7 @@ schema:
     physicalType: table
     logicalType: object
     description: >-
-      His categories, one list for every payment method (CAT-01 to CAT-06).
+      His categories, one list for every payment method, and their sub-categories (CAT-01 to CAT-10, ADR-0022).
     customProperties:
       - property: indexes
         value:
@@ -71,6 +71,8 @@ schema:
           - name: categories_role
             columns: [user_id, role]
             unique: true
+          - name: categories_parent
+            columns: [parent_id]
     properties:
       - name: id
         physicalType: TEXT
@@ -145,6 +147,25 @@ schema:
         required: false
         description: >-
           When he archived it; NULL = in use (CAT-04).
+      - name: parent_id
+        physicalType: TEXT
+        logicalType: string
+        required: false
+        description: >-
+          The category it is inside; NULL = it is a category itself (CAT-07). Only one level, enforced in code. The colour
+          of a sub-category is the one of its category, not its own `color`.
+        customProperties:
+          - property: references
+            value: categories.id
+      - name: keywords
+        physicalType: TEXT
+        logicalType: string
+        required: true
+        description: >-
+          His key words (CAT-09), a JSON list of texts as he writes them. None is in two categories, enforced in code.
+        customProperties:
+          - property: default
+            value: "'[]'"
   - name: cards
     physicalName: cards
     physicalType: table

@@ -20,3 +20,7 @@ proposed list, in `test/more.test.ts`.
 | ADR-0005 (optimistic concurrency) | ADR-0005 a change based on an old version is refused, and it says how it is now | |
 | ADR-0019 (every row has an owner) | ADR-0019 the first request creates his user, and only one · nobody sees or changes what belongs to somebody else · the owner sent by the client is ignored… | Four requests at once create one user; another person's rows are never seen, changed nor reused |
 | Wrong data | refuses … *(6)* · refuses a change with … *(4)* | Nothing is saved |
+| CAT-07 (sub-categories) | CAT-07 one goes inside a category, with its colour… · repeating the creation of one does not repeat it · there is only one level · a category can go inside another one, and come out (`test/subcategories.test.ts`) | Neither inside a sub-category, an archived one, Deuda, somebody else's nor itself |
+| | CAT-07 archiving a category archives its sub-categories, and bringing it back brings back those | The ones archived before stay archived |
+| | CAT-05 a sub-category cannot have the name of any other one | |
+| CAT-09 (his key words) | CAT-09 he writes them as he likes, and changes them · one that another category has is refused, and it says which · refuses key words that are … *(5)* (`test/subcategories.test.ts`) | "Pepi" and "PEPÍ" are the same word |

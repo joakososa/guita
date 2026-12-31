@@ -44,7 +44,7 @@ body {
 #app { display: flex; flex-direction: column; height: 100dvh; max-width: 480px; margin: 0 auto; }
 .top, .hero { background: var(--hero); color: #fff; }
 .top { flex: none; display: flex; align-items: center; gap: 8px; min-height: 66px; padding: calc(12px + env(safe-area-inset-top)) 16px 10px; }
-.top h1 { flex: 1; margin: 0; font-size: 1.44rem; line-height: 1.1; }
+.top h1 { flex: 1; margin: 0; font-size: 1.44rem; line-height: 1.1; overflow-wrap: break-word; }
 h1, h2, .big { font-weight: 800; font-stretch: 112%; letter-spacing: -0.012em; }
 h2 { margin: 0 0 4px; font-size: 1.25rem; line-height: 1.2; }
 .sec { margin: 34px 0 8px; }
@@ -154,9 +154,9 @@ dialog h2 { margin-bottom: 12px; font-size: 1.44rem; }
 .tabs svg { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
 .tabs [aria-current] { color: var(--text); font-weight: 700; }
 .tabs [aria-current] span { background: var(--strong); color: var(--on-strong); }
-#corner { display: flex; align-items: center; gap: 8px; }
+#corner { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .top .btn, .top select { min-height: 44px; color: #fff; background: #ffffff24; border: 1px solid transparent; border-radius: 12px; font: inherit; font-size: 0.94rem; }
-.top select { padding: 6px 8px 6px 12px; }
+.top select { min-width: 0; padding: 6px 8px 6px 12px; }
 .top select option { background: #1d1f22; }
 #toast { bottom: calc(82px + env(safe-area-inset-bottom)); }
 

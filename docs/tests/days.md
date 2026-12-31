@@ -12,7 +12,7 @@ phone, in `e2e/days.spec.ts` (Playwright); its months and days, in `test/draft.t
 | | DAY-03 one to complete counts in its day, with its mark (e2e) | |
 | DAY-04 (the month at the top) | DAY-04 the month has its count and its most expensive day | The day that adds up the most, not the one with the largest expense |
 | DAY-05 (past months) | DAY-05 a month without expenses is empty… · DAY-05 the first and the last day are of that month and of no other | Also February 29 |
-| | DAY-05 the months go back past the end of the year, with all their days | The list of months in January, and February 29 |
+| | the ones of VIEW-08 (`docs/tests/views.md`) | The list of months, his and the calendar ones |
 | | LOAD-07 without connection, the month has what was not sent yet (e2e) | A month that is not on the phone says so instead of looking empty |
 | PWA-10 (small screens) | PWA-10 Días fits 320 px, with long details and big amounts (e2e) | |
 | USD-01 (dollars count in pesos) | USD-01 dollars add up in pesos | |

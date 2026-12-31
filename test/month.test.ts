@@ -16,7 +16,7 @@ const spend = (categoryId: string | null, amount: number | null, method: "accoun
   pesosCents: amount === null ? null : pesos(amount),
   payment: { method },
 });
-const plan = (categoryId: string, amount: number) => ({ categoryId, cents: pesos(amount), planned: true, ongoing: false, reason: null });
+const plan = (categoryId: string, amount: number) => ({ categoryId, cents: pesos(amount), planned: true, ongoing: false, reason: null as string | null });
 const adjust = (categoryId: string, amount: number, more: { ongoing?: boolean; reason?: string } = {}) => ({
   ...plan(categoryId, amount),
   planned: false,
@@ -25,7 +25,7 @@ const adjust = (categoryId: string, amount: number, more: { ongoing?: boolean; r
 });
 const lines = (estimates: ReturnType<typeof plan>[], expenses: ReturnType<typeof spend>[], categories: object[] = CATEGORIES) =>
   linesOf({ categories: categories as typeof CATEGORIES, estimates, expenses });
-const line = (all: ReturnType<typeof lines>, id: string) => all.flatMap((one) => [one, ...one.inside]).find(({ categoryId }) => categoryId === id)!;
+const line = (all: ReturnType<typeof lines>, id: string) => all.flatMap((one) => [one, ...one.inside.map((inner) => ({ ...inner, inside: [] as typeof one.inside }))]).find(({ categoryId }) => categoryId === id)!;
 
 describe("The month a day falls in", () => {
   const months = [{ startedOn: "2027-02-05" }, { startedOn: "2027-01-04" }];
@@ -104,6 +104,13 @@ describe("Planned, spent and available", () => {
     const all = lines([], [spend("amigos", 1_000)], archived);
     expect(line(all, "amigos").spent).toBe(pesos(1_000));
     expect(line(all, "super")).toBeUndefined();
+  });
+
+  it("VIEW-07 an archived sub-category with expenses is still inside its category, archived with it", () => {
+    // Given Salidas archived, which archives what it has inside
+    const archived = CATEGORIES.map((one) => (one.id === "salidas" || one.parentId ? { ...one, archivedAt: "2027-02-01T00:00:00.000Z" } : one));
+    const all = lines([], [spend("amigos", 1_000)], archived);
+    expect(line(all, "salidas")).toMatchObject({ spent: pesos(1_000), inside: [{ categoryId: "amigos" }] });
   });
 
   it("BUD-11 whatever he spends and plans, the categories add up to everything", () => {

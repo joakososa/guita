@@ -94,7 +94,7 @@ export function addMonths(month, count) {
 }
 
 /** The value that holds in a month: the last one before it, or the first one there is. @template {{ from: string }} T @param {T[]} values @param {string} month */
-const holdingIn = (values, month) => values.findLast(({ from }) => from <= month) ?? values[0];
+export const holdingIn = (values, month) => values.findLast(({ from }) => from <= month) ?? values[0];
 
 /** The statement of a card that closes in a month. @param {string} month @param {CardDates[]} dates oldest first, at least one @returns {Statement} */
 export function statementIn(month, dates) {

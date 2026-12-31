@@ -9,6 +9,7 @@ import { html } from "../lib/html.js";
 import { attempt, notice, render } from "../shell.js";
 import { data, saveRules } from "../store.js";
 import { actionsOf, archiveButton, archivedOnes, openEditor, save, takenBy } from "./lists.js";
+import * as earlier from "./earlier.js";
 import { backToMore, bar } from "./pieces.js";
 
 export const key = "cards";
@@ -95,6 +96,7 @@ const rules = ({ largeCents, limitCents, dollars, subscriptions }) => html`<h2 c
   <p class="meta">Lo máximo que querés pagar por mes, sumando las cuotas de todas las tarjetas. No bloquea nada: te avisa antes de guardar.</p>
   ${ruleInput("limitCents", "Tope por mes", limitCents)}
   ${installments(limitCents)}
+  ${earlier.button()}
   <h2 class="sec">Con tarjeta, solo</h2>
   <p class="meta">Si una compra no es ninguna de estas, te aviso.</p>
   ${ruleInput("largeCents", "Compras grandes, desde", largeCents)}
@@ -127,6 +129,7 @@ export function onChange(target) {
 
 export const actions = {
   add: () => edit(null),
+  earlier: earlier.openForm,
   edit: (button) => edit(data.cards.find(({ id }) => id === button.dataset.id)),
   ...actionsOf("cards"),
 };

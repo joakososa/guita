@@ -60,3 +60,6 @@ On the screen (`e2e/credit.spec.ts`, each test with somebody new):
 | CRED-04 (the day of the dollars) | CRED-04 the dollars cannot be due after the pesos… | It says why, and it is optional |
 | CRED-07, CRED-18 (his rules) | CRED-07, CRED-18 he sets his rules, and sees which months go over his limit | They are kept, and an empty one is no rule |
 | CRED-07, CRED-11, CRED-18 (before saving) | CRED-07, CRED-18, BUD-06 before saving a card purchase… | The warning of the spec with its numbers, when it is due, and what is missing if the card has no dates; it never stops him |
+| CRED-03, CRED-16 (recurring expenses) | CRED-03, CRED-16 he adds a recurring expense, changes its amount… · CRED-03 he stops a recurring expense… | This month keeps its amount; he says which is the last one, and it can be undone and brought back |
+| CRED-16 ("Se repite cada mes") | CRED-16 he marks an expense as recurring when he loads it… | It starts the next month, and undoing takes both out |
+| CRED-14 (instalments from before Guita) | CRED-14 he loads once the instalments… | One in each of the next months |

@@ -36,15 +36,15 @@ Goal, not a promise: deliveries 1 and 2 by 2027-01-04, the first payday of the y
 | 9 | Workers Builds and secrets, by Joaquin (README, Setup 4 to 6); the app on his phone. **Delivery 1 in use** | In progress: deployed 2026-12-31, the check on his phone is left | 2, 6, 8d |
 | 10 | Specs and contracts of delivery 2 | Done (#17, 2026-12-31); the contracts go with the code of 12, as in delivery 1 | 3 |
 | 11 | Month rules: spent, left, suggested, where the spending should be by today | Done (#18, 2026-12-31) | 10 |
-| 12 | Database and API: months, estimates, adjustments | In review | 5b, 11 |
-| 12b | The same: other incomes and what was left over (BUD-18, BUD-19), pace off (BUD-16) | In review | 12 |
-| 13 | Screens: "Cobré", building the month, and Mes with the budget | In review | 7b, 11, 12b |
-| 13a | Mes: inside a category, its expenses, adjusting it | In review | 13 |
-| 13c | Mes: where he spends the most, deviations, past months | In review | 13a |
-| 13d | Mes: other incomes, and correcting or undoing the month | In review | 13c |
-| 13b | Días with his months (VIEW-08) | In review | 13d |
-| 13e | The bar when loading (BUD-06). **Delivery 2 in use** | In review | 13b |
-| 14 | Specs and contracts of delivery 3 | To do | 10 |
+| 12 | Database and API: months, estimates, adjustments | Done (#19, 2026-12-31) | 5b, 11 |
+| 12b | The same: other incomes and what was left over (BUD-18, BUD-19), pace off (BUD-16) | Done (#20, 2026-12-31) | 12 |
+| 13 | Screens: "Cobré", building the month, and Mes with the budget | Done (#21, 2026-12-31) | 7b, 11, 12b |
+| 13a | Mes: inside a category, its expenses, adjusting it | Done (#22, 2026-12-31) | 13 |
+| 13c | Mes: where he spends the most, deviations, past months | Done (#23, 2026-12-31) | 13a |
+| 13d | Mes: other incomes, and correcting or undoing the month | Done (#24, 2026-12-31) | 13c |
+| 13b | Días with his months (VIEW-08) | Done (#25, 2026-12-31) | 13d |
+| 13e | The bar when loading (BUD-06). **Delivery 2 in use** | Done (#26, 2026-12-31) | 13b |
+| 14 | Specs of delivery 3 (approved 2026-12-31); the contracts go with the code of 16 | In review | 10 |
 | 15 | Card rules: the month each payment falls in, installments, dollars | To do | 11, 14 |
 | 16 | Database and API: cards, recurring expenses, payments, statements | To do | 12, 14 |
 | 17 | Screens: Vence, statement, rules. **Delivery 3 in use** | To do | 13b, 15, 16 |

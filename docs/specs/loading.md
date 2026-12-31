@@ -16,5 +16,5 @@ The first screen. It has to take less effort than opening a spreadsheet, or he s
 | LOAD-05 | Opening one to complete shows its phrase and what was understood. Once saved complete, it leaves that list. It can also be discarded. |
 | LOAD-06 | After saving he can undo: the expense does not stay and the phrase comes back to be corrected. |
 | LOAD-07 | Without connection, the expense stays on the phone marked "sin enviar" and is sent by itself when the connection returns. It is never duplicated. |
-| LOAD-08 | A card purchase keeps which card and how many instalments. Until delivery 3 it is only recorded; from then on it counts in the months it is paid. |
+| LOAD-08 | A card purchase keeps which card and how many instalments, and counts in the months it is paid (CRED-01). |
 | LOAD-09 | **Cargar** shows today's expenses and the ones to complete. |

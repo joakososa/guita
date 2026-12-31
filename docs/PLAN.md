@@ -35,7 +35,7 @@ Goal, not a promise: deliveries 1 and 2 by 2027-01-04, the first payday of the y
 | 8d | The same, on the screens | Done | 8c |
 | 9 | Workers Builds and secrets, by Joaquin (README, Setup 4 to 6); the app on his phone. **Delivery 1 in use** | In progress: deployed 2026-12-31, the check on his phone is left | 2, 6, 8d |
 | 10 | Specs and contracts of delivery 2 | Done (#17, 2026-12-31); the contracts go with the code of 12, as in delivery 1 | 3 |
-| 11 | Month rules: spent, left, suggested, where the spending should be by today | In review | 10 |
+| 11 | Month rules: spent, left, suggested, where the spending should be by today | Done (#18, 2026-12-31) | 10 |
 | 12 | Database and API: months, estimates, adjustments | In review | 5b, 11 |
 | 12b | The same: other incomes and what was left over (BUD-18, BUD-19), pace off (BUD-16), days of his month (VIEW-08) | To do | 12 |
 | 13 | Screens: Mes, building the month, the bar when loading. **Delivery 2 in use** | To do | 7b, 11, 12b |

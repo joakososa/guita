@@ -453,7 +453,7 @@ test("BUD-06, BUD-17 what goes with a card or in another month does not use this
   await givenMonth(request, 3, [[ids.dates, 60_000]]);
   await open(page);
   // When it is with a card, it says that it does not count yet
-  await page.locator("#phrase").fill("14 mil, cena, citas, tarjeta");
+  await page.locator("#phrase").fill("14 mil, cena, citas, con tarjeta");
   await expect(page.locator("#effect")).toContainText("Con tarjeta, no cuenta todavía");
   await expect(page.locator("#effect .bar")).toHaveCount(0);
   // And when it is from before he was paid, there is nothing to say

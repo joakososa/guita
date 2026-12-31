@@ -126,6 +126,25 @@ export function linesOf({ categories, estimates, expenses }) {
   return spent.has(null) ? [...groups, { ...lineOf(null), inside: [] }] : groups;
 }
 
+/**
+ * The same groups with some more expenses: what the phone has not sent yet (BUD-06).
+ * @param {Group[]} groups @param {Expense[]} expenses @param {Category[]} categories @returns {Group[]}
+ */
+export function plusExpenses(groups, expenses, categories) {
+  const extra = linesOf({ categories, estimates: [], expenses });
+  /** @template {Line} T @param {T} line @param {number} cents @returns {T} */
+  const plus = (line, cents) => ({ ...line, spent: line.spent + cents, available: line.adjusted === null ? null : line.adjusted - line.spent - cents });
+  /** @template {Line} T @param {T[]} lines @param {T[]} more @param {(line: T, one: T) => T} [and] @returns {T[]} */
+  const merge = (lines, more, and = (line) => line) => [
+    ...lines.map((line) => {
+      const one = more.find(({ categoryId }) => categoryId === line.categoryId);
+      return one ? and(plus(line, one.spent), one) : line;
+    }),
+    ...more.filter(({ categoryId, spent }) => spent && !lines.some((line) => line.categoryId === categoryId)),
+  ];
+  return merge(groups, extra, (group, one) => ({ ...group, inside: merge(group.inside, one.inside) }));
+}
+
 /** Null if none has it. @param {Line[]} lines @param {"original" | "adjusted"} of */
 function sum(lines, of) {
   const known = lines.map((one) => one[of]).filter((cents) => cents !== null);

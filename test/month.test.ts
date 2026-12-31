@@ -1,7 +1,7 @@
 // The numbers of the month and its budget (docs/specs/budget.md, docs/specs/views.md). Given-When-Then. All invented.
 
 import { describe, expect, it } from "vitest";
-import { biggest, daysLeft, deviationsOf, groupPaceOf, leftOver, leftToShare, linesOf, nameMonth, paceOf, periodsUntil, periodOf, suggestionOf } from "../web/rules/month.js";
+import { biggest, daysLeft, deviationsOf, groupPaceOf, leftOver, leftToShare, linesOf, nameMonth, paceOf, periodsUntil, periodOf, plusExpenses, suggestionOf } from "../web/rules/month.js";
 
 const pesos = (amount: number) => amount * 100;
 const CATEGORIES = [
@@ -250,6 +250,19 @@ describe("The name and the length of a month", () => {
     expect(daysLeft("2027-01-04", "2027-01-04")).toBe(31);
     expect(daysLeft("2027-01-04", "2027-02-03")).toBe(1);
     expect(daysLeft("2027-01-04", "2027-02-09")).toBe(0);
+  });
+});
+
+describe("What was not sent yet", () => {
+  it("BUD-06, LOAD-07 the numbers are the same as if the server already had it", () => {
+    // Given a month, and one expense of each kind on the phone: a sub-category, a category without them, what goes straight
+    // to a category, without a category, and with a card
+    const estimates = [plan("citas", 60_000), plan("super", 240_000)];
+    const saved = [spend("citas", 21_000)];
+    const waiting = [spend("citas", 14_000), spend("super", 5_000), spend("salidas", 3_000), spend(null, 1_000), spend("amigos", 90_000, "card")];
+    // Then adding them gives what the rule gives with everything
+    expect(plusExpenses(lines(estimates, saved), waiting, CATEGORIES)).toEqual(lines(estimates, [...saved, ...waiting]));
+    expect(plusExpenses(lines(estimates, saved), [], CATEGORIES)).toEqual(lines(estimates, saved));
   });
 });
 

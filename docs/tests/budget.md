@@ -52,5 +52,7 @@ On the screen (`e2e/month.spec.ts`, each test with somebody new, so that nobody 
 | BUD-16 (paid all at once) | BUD-16 what is paid all at once stops saying… | Turning it off is not an adjustment |
 | BUD-18 (another income) | BUD-18 another income is added to the month without closing it… · BUD-18 he corrects another income and takes it out… | "Cobré" asks what it was; what he adds is left to share out |
 | BUD-07, BUD-08 (once started) | BUD-07, BUD-08 once started, he corrects the day… | The expenses move with the day; undoing gives them back to the previous month |
+| BUD-06 (the bar when loading) | BUD-06 before saving an expense he sees how he goes… · BUD-06, BUD-17 what goes with a card or in another month… | With this expense already in; it does not count what does not use this budget |
+| | BUD-06, LOAD-07 what was not sent yet also counts… · BUD-06, LOAD-07 the numbers are the same as if the server already had it (`test/month.test.ts`) | Neither lost nor counted twice |
 | BUD-05 (without connection) | BUD-05 without connection it shows the last month it knew | |
 | The name of a month | The name and the length of a month (`test/month.test.ts`) | It is the one where most of its days are |

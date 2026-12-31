@@ -2,7 +2,7 @@
 // Never caches /api (private data, and Access must see every API request).
 // Bump VERSION whenever a shell file changes.
 
-const VERSION = "guita-shell-v2";
+const VERSION = "guita-shell-v3";
 // "/" and not "/index.html": the assets server redirects /index.html to /, and a redirected response cannot be
 // used to answer a navigation (the app would not open offline).
 const SHELL = [
@@ -34,8 +34,9 @@ const SHELL = [
   "/views/more.js",
   "/views/pieces.js",
   "/manifest.webmanifest",
-  "/icons/icon-192.png",
-  "/icons/icon-512.png",
+  "/icons/favicon.svg",
+  "/icons/wad-192.png",
+  "/icons/wad-512.png",
 ];
 
 self.addEventListener("install", (event) => {

@@ -206,7 +206,7 @@ dialog h2 { margin-bottom: 12px; font-size: 1.44rem; }
 .bar i { position: absolute; top: 0; bottom: 0; background: var(--c); }
 .bar i:first-child { border-radius: 5px 0 0 5px; }
 .bar i.full { border-radius: 5px; }
-.bar .due { background: repeating-linear-gradient(135deg, var(--c) 0 4px, color-mix(in srgb, var(--c) 45%, var(--bg)) 4px 8px); }
+.bar .due, .parts-key .due { background: repeating-linear-gradient(135deg, var(--c) 0 4px, color-mix(in srgb, var(--c) 45%, var(--bg)) 4px 8px); }
 .bar .over { background: var(--over); box-shadow: -2px 0 0 var(--bg); border-radius: 0 5px 5px 0; }
 .bar u { position: absolute; top: -5px; bottom: -5px; width: 3px; margin-left: -1px; border-radius: 2px; background: var(--text); box-shadow: 0 0 0 2px var(--bg); }
 label.check, #sheet label.check { display: flex; min-height: 44px; margin: 0 0 6px; align-items: flex-start; gap: 12px; }
@@ -216,6 +216,12 @@ label.check, #sheet label.check { display: flex; min-height: 44px; margin: 0 0 6
 .parts button { min-height: 46px; margin-bottom: -1px; padding: 4px; border: 0; border-bottom: 3px solid transparent; background: none; font-size: 0.94rem; line-height: 1.2; color: var(--muted); }
 .parts [aria-pressed="true"] { border-color: var(--text); font-weight: 700; color: var(--text); }
 @media (max-width: 359px) { .parts button { font-size: 0.81rem; } }
+.parts-key { --c: var(--muted); display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 0; padding: 0; list-style: none; }
+.parts-key li { display: flex; align-items: center; gap: 8px; }
+.parts-key i { width: 22px; height: 14px; border-radius: 4px; background: var(--c); }
+.parts-key .left { background: var(--track); }
+.parts-key .over { background: var(--over); }
+.parts-key .now { width: 3px; height: 18px; border-radius: 2px; background: var(--text); }
 .key { display: flex; align-items: center; gap: 8px; }
 .key i { width: 3px; height: 18px; border-radius: 2px; background: var(--text); }
 .strip { display: flex; gap: 2px; height: 44px; margin: 16px 0 12px; border-radius: 8px; background: #ffffff1f; overflow: hidden; }

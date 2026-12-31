@@ -196,7 +196,9 @@ dialog h2 { margin-bottom: 12px; font-size: 1.44rem; }
 /* ---------- month ---------- */
 :root { --track: light-dark(#e4e6e8, #2b2e31); --over: #e0262e; }
 .between { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.between.meta { flex-wrap: wrap; row-gap: 0; }
 .planned { display: block; width: 100%; padding: 14px 0; border: 0; background: none; text-align: left; }
+.planned:disabled { color: inherit; }
 .bar { display: block; position: relative; height: 16px; margin: 7px 0; border-radius: 5px; background: var(--track); }
 .bar i { position: absolute; top: 0; bottom: 0; background: var(--c); }
 .bar i:first-child { border-radius: 5px 0 0 5px; }
@@ -206,6 +208,10 @@ dialog h2 { margin-bottom: 12px; font-size: 1.44rem; }
 label.check, #sheet label.check { display: flex; margin: 0 0 14px; align-items: flex-start; gap: 12px; }
 .check input { flex: none; width: 22px; height: 22px; min-height: 0; margin: 2px 0 0; accent-color: var(--text); }
 .check .meta { display: block; }
+.parts { display: grid; grid-template-columns: auto auto auto; margin: 0 -4px 14px; border-bottom: 1px solid var(--line); }
+.parts button { min-height: 46px; margin-bottom: -1px; padding: 4px; border: 0; border-bottom: 3px solid transparent; background: none; font-size: 0.94rem; line-height: 1.2; color: var(--muted); }
+.parts [aria-pressed="true"] { border-color: var(--text); font-weight: 700; color: var(--text); }
+@media (max-width: 359px) { .parts button { font-size: 0.81rem; } }
 .key { display: flex; align-items: center; gap: 8px; }
 .key i { width: 3px; height: 18px; border-radius: 2px; background: var(--text); }
 .strip { display: flex; gap: 2px; height: 44px; margin: 16px 0 12px; border-radius: 8px; background: #ffffff1f; overflow: hidden; }

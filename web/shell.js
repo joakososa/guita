@@ -132,7 +132,7 @@ export function start(screens) {
     if (act === "close") return closeSheet();
     if (act === "tab") return show(tabs.find(({ key }) => key === button.dataset.key).screen);
     if (act === "more") return show(more);
-    if (act === "closeMore") return leaveMore();
+    if (act === "closeMore") return screen.tab ? show(tabs.find(({ key }) => key === screen.tab).screen) : leaveMore();
     if (act === "undo") {
       const undo = onUndo;
       hideToast();

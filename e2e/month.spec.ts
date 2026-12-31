@@ -260,3 +260,73 @@ test("BUD-16 what is paid all at once stops saying that he is going fast", async
   await expect(group(page, "Súper")).not.toContainText("vas rápido");
   await expect(group(page, "Súper").locator(".bar u")).toHaveCount(0);
 });
+
+test("VIEW-06 where he spends the most, compared with the previous month", async ({ page, request }) => {
+  // Given two months: this one with more in Salidas and less in Súper
+  await givenMonth(request, 35, [[ids.market, 300_000]]);
+  await spend(request, ids.market, 80_000, 20);
+  await spend(request, ids.dates, 30_000, 20);
+  await givenMonth(request, 5, [[ids.market, 300_000]]);
+  await spend(request, ids.market, 60_000, 2);
+  await spend(request, ids.dates, 90_000, 2);
+  await spend(request, ids.friends, 50_000, 2);
+  await open(page);
+  await goToMonth(page);
+  // When he asks where he spends the most
+  await page.getByRole("button", { name: "Dónde gasto más" }).click();
+  // Then they go from more to less, each one with its part and what changed
+  await expect(page.locator("#top > li")).toHaveCount(2);
+  await expect(page.locator("#view")).toContainText("Sin contar deudas ni ahorro: $200.000");
+  for (const text of ["Salidas", "$140.000", "70% del total", /\$110\.000 más que en/, "Citas $90.000", "Amigos $50.000"]) await expect(page.locator("#top > li").first()).toContainText(text);
+  for (const text of ["Súper", "$60.000", "30% del total", /\$20\.000 menos que en/]) await expect(page.locator("#top > li").last()).toContainText(text);
+  // And touching one shows its expenses
+  await page.locator("#top > li").first().getByRole("button").click();
+  await expect(page.locator("#title")).toHaveText("Salidas");
+  await expect(page.locator("#expenses > li")).toHaveCount(2);
+});
+
+test("VIEW-02 what did not go as planned: over, without an estimate and adjusted", async ({ page, request }) => {
+  // Given one of each
+  const { id } = await givenMonth(request, 5, [[ids.dates, 60_000], [ids.market, 100_000]]);
+  await spend(request, ids.dates, 75_000, 2);
+  await spend(request, ids.friends, 12_000, 2);
+  await ok(request.post(`/api/budgets/${id}/estimates`, { data: { categoryId: ids.market, cents: pesos(130_000), reason: "Cosas para la casa" } }));
+  await open(page);
+  await goToMonth(page);
+  // When he looks at the deviations
+  await page.getByRole("button", { name: "Desviaciones" }).click();
+  // Then each one is in its place, by sub-category
+  await expect(page.locator("#over > li")).toHaveCount(1);
+  for (const text of ["Citas", "$75.000 de $60.000", "$15.000 de más"]) await expect(page.locator("#over")).toContainText(text);
+  await expect(page.locator("#unplanned > li")).toHaveCount(1);
+  for (const text of ["Amigos", "$12.000"]) await expect(page.locator("#unplanned")).toContainText(text);
+  await expect(page.locator("#adjusted > li")).toHaveCount(1);
+  for (const text of ["Súper", "Cosas para la casa", "$100.000 → $130.000"]) await expect(page.locator("#adjusted")).toContainText(text);
+});
+
+test("VIEW-07 he sees a past month, and correcting one of its expenses changes its numbers", async ({ page, request }) => {
+  // Given a month that ended
+  await givenMonth(request, 35, [[ids.market, 300_000]]);
+  await spend(request, ids.market, 80_000, 20, { detail: "Compra grande" });
+  await givenMonth(request, 5, [[ids.market, 200_000]]);
+  await open(page);
+  await goToMonth(page);
+  // When he chooses it
+  await page.getByLabel("Mes", { exact: true }).selectOption({ index: 1 });
+  // Then he sees how it ended, without what is only for the current one
+  await expect(group(page, "Súper")).toContainText("$80.000 de $300.000");
+  await expect(group(page, "Súper")).toContainText("sobraron $220.000");
+  await expect(page.locator(".hero")).toContainText("sobraron");
+  await expect(page.locator("#view .bar u")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Cobré" })).toHaveCount(0);
+  // And its category has its expenses, but its plan is not adjusted any more
+  await group(page, "Súper").getByRole("button").click();
+  await expect(page.locator("#expenses")).toContainText("Compra grande");
+  await expect(page.getByRole("button", { name: "Ajustar" })).toHaveCount(0);
+  // And when he takes that expense out, the month changes
+  await page.getByRole("button", { name: /Compra grande/ }).click();
+  await page.getByRole("button", { name: "Descartar" }).click();
+  await expect(page.locator(".hero .big")).toHaveText("$0");
+  await page.getByRole("button", { name: "Cerrar" }).click();
+  await expect(group(page, "Súper")).toContainText("$0 de $300.000");
+});

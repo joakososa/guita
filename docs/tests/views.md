@@ -1,7 +1,6 @@
 # Tests: what he sees in Mes (`docs/specs/views.md`)
 
-The numbers are in `test/month.test.ts` and the screen in `e2e/month.spec.ts`. What is left of the screen comes with row 13c of
-the plan.
+The numbers are in `test/month.test.ts` and the screen in `e2e/month.spec.ts`. VIEW-08 comes with row 13b of the plan.
 
 | Requirement | Test | What it proves |
 | --- | --- | --- |
@@ -10,3 +9,5 @@ the plan.
 | VIEW-02 (deviations) | VIEW-02 the deviations are what he went over… · VIEW-02 the one he went over the most is first… | Each one is in its list by sub-category; going back to the same amount is not a deviation |
 | VIEW-06 (where he spends the most) | VIEW-06 where he spends the most, compared with the previous month, without debts | From more to less, inside each category too |
 | VIEW-07 (past months) | VIEW-07 an archived category is only there if that month had something in it · VIEW-07 an archived sub-category with expenses is still inside its category… | |
+| VIEW-02, VIEW-06 (on the screen) | VIEW-06 where he spends the most… · VIEW-02 what did not go as planned… (`e2e/month.spec.ts`) | Each one in its place, with the amounts written, and touching it opens its category |
+| VIEW-07 (on the screen) | VIEW-07 he sees a past month… (`e2e/month.spec.ts`) | It cannot be adjusted any more; taking out an old expense changes its numbers |

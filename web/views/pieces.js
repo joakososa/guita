@@ -21,8 +21,7 @@ export const named = (category) => {
 };
 /** What was spent of what was planned, in red what went over, and a line where it should be (docs/design.md). The text next to
  * it says the same. */
-export function bar({ color, spent, plan, at = null }) {
-  const max = Math.max(spent, plan ?? 0, at ?? 0, 1);
+export function bar({ color, spent, plan = null, at = null, max = Math.max(spent, plan ?? 0, at ?? 0, 1) }) {
   const part = (cents) => `${(Math.max(0, cents) / max) * 100}%`;
   const inside = plan === null ? spent : Math.min(spent, plan);
   return html`<span class="bar" style="--c:${color ?? "#8a8d91"}" aria-hidden="true"><i class="${inside === max && "full"}" style="width:${part(inside)}"></i>${
@@ -31,13 +30,13 @@ export function bar({ color, spent, plan, at = null }) {
 }
 /**
  * A category or a sub-category in the budget: how much is left, its bar, and whether he is going fast (VIEW-04, BUD-05).
- * Touching it does `act`.
+ * Touching it does `act`. Without `startedOn` the month ended, and there is no pace.
  */
 export function lineRow(line, { name, color, startedOn, act }) {
   const { categoryId, spent, original, adjusted, available, reason } = line;
-  const { expected, fast } = groupPaceOf({ inside: [], ...line }, { startedOn, today: today(), categories: data.categories });
-  const left = available === null ? html`<span class="meta">sin estimado</span>` : available < 0 ? html`<span class="pill bad num">te pasaste ${money(-available)}</span>` : html`<span class="num">quedan <b>${money(available)}</b></span>`;
-  return html`<li><button class="planned" data-act="${act}" data-id="${categoryId}">
+  const { expected, fast } = startedOn ? groupPaceOf({ inside: [], ...line }, { startedOn, today: today(), categories: data.categories }) : { expected: null, fast: false };
+  const left = available === null ? html`<span class="meta">sin estimado</span>` : available < 0 ? html`<span class="pill bad num">te pasaste ${money(-available)}</span>` : html`<span class="num">${startedOn ? "quedan" : "sobraron"} <b>${money(available)}</b></span>`;
+  return html`<li><button class="planned" ${act ? html`data-act="${act}"` : "disabled"} data-id="${categoryId}">
     <span class="between"><b>${name}</b>${left}</span>
     ${bar({ color, spent, plan: adjusted, at: expected })}
     <span class="between meta"><span class="num">${adjusted === null ? money(spent) : `${money(spent)} de ${money(adjusted)}`}${original !== null && original !== adjusted && `, plan original ${money(original)}`}</span>${

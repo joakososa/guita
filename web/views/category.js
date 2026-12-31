@@ -1,11 +1,11 @@
 // A category of Mes: what it has inside, its expenses, and adjusting its plan (VIEW-04, BUD-04, BUD-05, BUD-16, BUD-17).
 
-import { groupPaceOf, periodOf } from "../rules/month.js";
+import { groupPaceOf } from "../rules/month.js";
 import { readFigures } from "../rules/phrase.js";
 import { figures, money, today } from "../lib/format.js";
 import { html } from "../lib/html.js";
 import { attempt, openSheet, render, show, toast } from "../shell.js";
-import { categoryOf, changeBudget, data, expensesBetween, readBudgets, saveItem } from "../store.js";
+import { categoryOf, changeBudget, data, saveItem } from "../store.js";
 import * as loadView from "./load.js";
 import * as month from "./month.js";
 import { bar, figure, lineRow, notOnPhone, orNothing, row } from "./pieces.js";
@@ -21,31 +21,31 @@ export function open(categoryId) {
   show(self);
 }
 
-export const load = readBudgets;
+export const load = month.load;
 export const title = () => categoryOf(id)?.name ?? "Sin categoría";
 
-const groupOf = () => data.budget?.lines.find(({ categoryId }) => categoryId === id);
+const groupOf = () => month.shown()?.lines.find(({ categoryId }) => categoryId === id);
 /** The one that is adjusted: the category, one of its sub-categories, or what goes straight to it. */
 const lineOf = (categoryId) => (groupOf()?.inside.length ? groupOf().inside : [groupOf()]).find((line) => line?.categoryId === categoryId);
 const nameOf = (line) => (line.undetailed ? "Sin detallar" : (categoryOf(line.categoryId)?.name ?? "Sin categoría"));
 
 export function view() {
   const group = groupOf();
-  if (!group) return data.budget ? html`<p>Este mes no tiene nada acá.</p>` : notOnPhone("Los datos de ese mes");
-  const { startedOn } = data.budget;
+  if (!group) return month.shown() ? html`<p>Este mes no tiene nada acá.</p>` : notOnPhone("Los datos de ese mes");
+  const { startedOn, endsOn } = month.shown();
   const { spent, original, adjusted, available, inside } = group;
-  const pace = groupPaceOf(group, { startedOn, today: today(), categories: data.categories });
+  const pace = endsOn ? { expected: null, fast: false } : groupPaceOf(group, { startedOn, today: today(), categories: data.categories });
   return html`<div class="hero">
       <div class="big">${money(spent)}</div>
       <span class="meta">${adjusted === null ? "gastados, sin un estimado" : `gastados de ${money(adjusted)}`}.</span>
       ${adjusted !== null && html`<div class="figures">
-        ${available < 0 ? figure(-available, "de más") : figure(available, "quedan")}
+        ${available < 0 ? figure(-available, "de más") : figure(available, endsOn ? "sobraron" : "quedan")}
         ${original !== adjusted && (original === null ? html`<div>No estaba en el plan original</div>` : figure(original, "plan original"))}
       </div>`}
     </div>
     ${bar({ color: categoryOf(id)?.color, spent, plan: adjusted, at: pace.expected })}
     ${pace.expected !== null && html`<p class="meta">Para hoy deberías ir por <b class="num">${money(Math.round(pace.expected / 100) * 100)}</b>.${pace.fast && available >= 0 && html` <b class="pill warn">Vas rápido.</b>`}</p>`}
-    ${inside.length ? insideOf(inside, startedOn) : own(group)}
+    ${inside.length ? insideOf(inside, !endsOn && startedOn) : !endsOn && own(group)}
     ${expenses()}`;
 }
 
@@ -54,11 +54,11 @@ const own = (line) =>
   id && html`${why(line)}<button class="btn wide" data-act="adjust" data-id="${id}">${line.adjusted === null ? "Agregar estimado" : "Ajustar"}</button>`;
 
 const insideOf = (lines, startedOn) => html`<h2 class="sec">Sub-categorías</h2>
-  <p class="meta">Tocá una para ajustarla.</p>
-  <ul class="list" id="inside">${lines.map((line) => lineRow(line, { name: nameOf(line), color: categoryOf(id)?.color, startedOn, act: "adjust" }))}</ul>`;
+  ${startedOn && html`<p class="meta">Tocá una para ajustarla.</p>`}
+  <ul class="list" id="inside">${lines.map((line) => lineRow(line, { name: nameOf(line), color: categoryOf(id)?.color, startedOn, act: startedOn ? "adjust" : null }))}</ul>`;
 
 function expenses() {
-  const known = expensesBetween(periodOf(today(), data.budgets.filter(({ confirmedAt }) => confirmedAt)));
+  const known = month.expenses();
   if (!known) return notOnPhone("Los gastos de ese mes");
   const mine = known.filter(({ categoryId }) => categoryId === id || (id && categoryOf(categoryId)?.parentId === id));
   const isCard = ({ payment }) => payment.method === "card";
@@ -106,7 +106,7 @@ function adjust({ dataset }) {
 export const actions = {
   adjust,
   change({ dataset }) {
-    const expense = expensesBetween({ from: data.budget.startedOn, to: null })?.find((one) => one.id === dataset.id);
+    const expense = month.expenses()?.find((one) => one.id === dataset.id);
     if (expense) loadView.open(expense, self);
   },
 };

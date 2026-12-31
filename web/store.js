@@ -98,10 +98,10 @@ export function monthOf(month, answer) {
   return { expenses, totals };
 }
 
-/** The ones from one day to another, or until now; null if the phone does not have them. */
-export function expensesBetween({ from, to }) {
-  if (!monthsBetween(from, to ?? today()).every((month) => data.months.includes(month))) return null;
-  return all(data.expenses).filter(({ date }) => date >= from && (!to || date <= to)).sort(newestFirst);
+/** The ones from one day to another, or until now, of the answer of the server or of the phone; null if it does not have them. */
+export function expensesBetween({ from, to }, answer = null) {
+  if (!answer && !monthsBetween(from, to ?? today()).every((month) => data.months.includes(month))) return null;
+  return all(answer ?? data.expenses).filter(({ date }) => date >= from && (!to || date <= to)).sort(newestFirst);
 }
 
 // ---------- with the server ----------
@@ -138,6 +138,13 @@ export const readBudgets = () =>
   inTurn(async () => {
     await bringMonth(await read("/api/budgets"));
     writeLocal(DATA_KEY, data);
+  });
+
+/** A month that is not on the phone: its numbers and its expenses. */
+export const readPast = ({ id, startedOn, endsOn }) =>
+  inTurn(async () => {
+    const [budget, ...expenses] = await Promise.all([read(`/api/budgets/${id}`), ...monthsBetween(startedOn, endsOn).map((month) => read(`/api/expenses?month=${month}`))]);
+    return { budget, expenses: expenses.flat() };
   });
 
 export const readBudget = (id) => inTurn(() => read(`/api/budgets/${id}`));

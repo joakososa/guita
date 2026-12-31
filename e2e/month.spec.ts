@@ -315,6 +315,7 @@ test("VIEW-07 he sees a past month, and correcting one of its expenses changes i
   await page.getByLabel("Mes", { exact: true }).selectOption({ index: 1 });
   // Then he sees how it ended, without what is only for the current one
   await expect(group(page, "Súper")).toContainText("$80.000 de $300.000");
+  await expect(group(page, "Súper")).toContainText("sobraron $220.000");
   await expect(page.locator(".hero")).toContainText("sobraron");
   await expect(page.locator("#view .bar u")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Cobré" })).toHaveCount(0);

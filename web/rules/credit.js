@@ -1,0 +1,209 @@
+// What he has to pay, when it is due and in which month it counts (docs/specs/credit.md). Pure functions (ADR-0016):
+// neither the instalments nor the totals are stored (ADR-0018). Amounts are integer cents (ADR-0017).
+
+import { pesosOf } from "./expense.js";
+
+/**
+ * A month here is YYYY-MM: for a card, the one its statement closes in; for the rest, the one it is due in.
+ *
+ * @typedef {object} CardDates they hold from the statement that closes in `from` on (CRED-02)
+ * @property {string} from
+ * @property {number} closingDay
+ * @property {number} dueDay
+ * @property {number | null} dollarsDay when he pays its dollars; null if it is with the pesos (CRED-04)
+ *
+ * @typedef {object} Statement
+ * @property {string} month
+ * @property {string} closesOn
+ * @property {string} dueOn
+ * @property {string} dollarsOn
+ *
+ * @typedef {"ARS" | "USD"} Currency
+ *
+ * @typedef {object} Purchase
+ * @property {string} id
+ * @property {string | null} detail
+ * @property {string | null} categoryId
+ * @property {string} date
+ * @property {{ cents: number, currency: Currency } | null} amount
+ * @property {number | null} pesosCents
+ * @property {{ method: "account" | "cash" | "card", cardId?: string | null, installments: number }} payment
+ * @property {string | null} [fromMonth] the first statement of the instalments that come from before Guita (CRED-14)
+ *
+ * @typedef {object} Recurring
+ * @property {string} id
+ * @property {string | null} detail
+ * @property {string | null} categoryId
+ * @property {Currency} currency
+ * @property {string | null} cardId null if it does not go on a card
+ * @property {number | null} day when it is due, if it does not go on a card
+ * @property {string} fromMonth
+ * @property {string | null} untilMonth the last one, if he stopped it
+ * @property {{ from: string, cents: number }[]} amounts oldest first; each one holds from its month on
+ *
+ * @typedef {object} Mark a payment he made
+ * @property {string | null} cardId
+ * @property {string | null} recurringId
+ * @property {string} month
+ * @property {Currency} currency
+ * @property {string} paidOn
+ * @property {number | null} cents what it cost in pesos, if it was not what the app said
+ *
+ * @typedef {object} PaymentLine
+ * @property {"purchase" | "recurring" | "charges"} kind
+ * @property {string | null} id
+ * @property {string | null} detail
+ * @property {string | null} categoryId null for the charges: they go to the category with that role
+ * @property {string | null} date the day of the purchase
+ * @property {number} number which instalment
+ * @property {number} of
+ * @property {number} cents in the currency of the payment
+ * @property {number} pesosCents
+ *
+ * @typedef {object} Payment
+ * @property {string | null} cardId
+ * @property {string | null} recurringId
+ * @property {string} month
+ * @property {Currency} currency
+ * @property {string | null} closesOn
+ * @property {string | null} dueOn null if it has no date
+ * @property {string | null} paidOn
+ * @property {number} cents in its currency
+ * @property {number} estimatedCents in pesos, before he said what it cost
+ * @property {number} pesosCents what it counts
+ * @property {PaymentLine[]} lines
+ */
+
+const lastDate = (/** @type {number} */ year, /** @type {number} */ month) => new Date(Date.UTC(year, month, 0)).getUTCDate();
+
+/** That day of the month, or the last one if the month is shorter. @param {string} month @param {number} day */
+function dayIn(month, day) {
+  const [year = 0, number = 0] = month.split("-").map(Number);
+  return `${month}-${String(Math.min(day, lastDate(year, number))).padStart(2, "0")}`;
+}
+
+/** @param {string} month @param {number} count */
+export function addMonths(month, count) {
+  const [year = 0, number = 0] = month.split("-").map(Number);
+  return new Date(Date.UTC(year, number - 1 + count, 1)).toISOString().slice(0, 7);
+}
+
+/** The value that holds in a month: the last one before it, or the first one there is. @template {{ from: string }} T @param {T[]} values @param {string} month */
+const holdingIn = (values, month) => values.findLast(({ from }) => from <= month) ?? values[0];
+
+/** The statement of a card that closes in a month. @param {string} month @param {CardDates[]} dates oldest first, at least one @returns {Statement} */
+export function statementIn(month, dates) {
+  const { closingDay, dueDay, dollarsDay } = /** @type {CardDates} */ (holdingIn(dates, month));
+  const after = (/** @type {number} */ day) => dayIn(day > closingDay ? month : addMonths(month, 1), day);
+  return { month, closesOn: dayIn(month, closingDay), dueOn: after(dueDay), dollarsOn: after(dollarsDay ?? dueDay) };
+}
+
+/** The statement a purchase goes into: the first one that closes that day or later (CRED-09). @param {string} day @param {CardDates[]} dates */
+export function statementOf(day, dates) {
+  const month = day.slice(0, 7);
+  const statement = statementIn(month, dates);
+  return day <= statement.closesOn ? statement : statementIn(addMonths(month, 1), dates);
+}
+
+/** The cents left go in the first one (CRED-13). @param {number} cents @param {number} count @returns {number[]} */
+export function installmentsOf(cents, count) {
+  const each = Math.trunc(cents / count);
+  return Array.from({ length: count }, (_, index) => (index ? each : cents - each * (count - 1)));
+}
+
+/** A total in parts as large as each one weighs, without losing a cent (CRED-15). @param {number} total @param {number[]} weights */
+function shareOut(total, weights) {
+  const all = weights.reduce((sum, one) => sum + one, 0);
+  const parts = weights.map((one) => (all ? Math.floor((total * one) / all) : 0));
+  return parts.map((part, index) => (index ? part : total - parts.slice(1).reduce((sum, one) => sum + one, 0)));
+}
+
+/**
+ * Everything he has to pay or already paid, by date; what has no date goes last.
+ * @param {object} data
+ * @param {{ id: string, dates: CardDates[] }[]} data.cards one without dates has no payments yet (CRED-11)
+ * @param {Purchase[]} data.expenses
+ * @param {Recurring[]} data.recurring
+ * @param {{ cardId: string, month: string, cents: number }[]} data.charges taxes and charges he copied (CRED-06)
+ * @param {Mark[]} data.marks
+ * @param {string} data.until the last month of what repeats
+ * @param {{ cents: number } | null} data.rate of today, for what repeats in dollars
+ * @returns {Payment[]}
+ */
+export function paymentsOf({ cards, expenses, recurring, charges, marks, until, rate }) {
+  /** @type {Map<string, Payment>} */
+  const payments = new Map();
+  const datesOf = new Map(cards.filter(({ dates }) => dates.length).map(({ id, dates }) => [id, dates]));
+
+  /** @param {Pick<Payment, "cardId" | "recurringId" | "month" | "currency">} which @param {{ closesOn: string | null, dueOn: string | null }} days @param {PaymentLine} line */
+  const add = (which, days, line) => {
+    const key = [which.cardId, which.recurringId, which.month, which.currency].join("|");
+    const payment = payments.get(key) ?? { ...which, ...days, paidOn: null, cents: 0, estimatedCents: 0, pesosCents: 0, lines: [] };
+    payment.lines.push(line);
+    payments.set(key, payment);
+  };
+  /** @param {string} cardId @param {string} month @param {Currency} currency @param {PaymentLine} line */
+  const addToCard = (cardId, month, currency, line) => {
+    const { closesOn, dueOn, dollarsOn } = statementIn(month, /** @type {CardDates[]} */ (datesOf.get(cardId)));
+    add({ cardId, recurringId: null, month, currency }, { closesOn, dueOn: currency === "USD" ? dollarsOn : dueOn }, line);
+  };
+
+  for (const { id, detail, categoryId, date, amount, pesosCents, payment, fromMonth } of expenses) {
+    const dates = payment.cardId ? datesOf.get(payment.cardId) : undefined;
+    if (payment.method !== "card" || !payment.cardId || !dates || !amount) continue;
+    const first = fromMonth ?? statementOf(date, dates).month;
+    const own = installmentsOf(amount.cents, payment.installments);
+    const inPesos = installmentsOf(pesosCents ?? 0, payment.installments);
+    for (const [index, cents] of own.entries()) {
+      const line = { id, detail, categoryId, date, number: index + 1, of: own.length, cents, pesosCents: inPesos[index] ?? 0 };
+      addToCard(payment.cardId, addMonths(first, index), amount.currency, { kind: "purchase", ...line });
+    }
+  }
+
+  for (const { id, detail, categoryId, currency, cardId, day, fromMonth, untilMonth, amounts } of recurring) {
+    if (cardId && !datesOf.has(cardId)) continue;
+    for (let month = fromMonth; month <= until && month <= (untilMonth ?? until); month = addMonths(month, 1)) {
+      const cents = holdingIn(amounts, month)?.cents ?? 0;
+      const pesosCents = pesosOf({ amount: { cents, currency }, rate }) ?? 0;
+      /** @type {PaymentLine} */
+      const line = { kind: "recurring", id, detail, categoryId, date: null, number: 1, of: 1, cents, pesosCents };
+      if (cardId) addToCard(cardId, month, currency, line);
+      else add({ cardId: null, recurringId: id, month, currency }, { closesOn: null, dueOn: day === null ? null : dayIn(month, day) }, line);
+    }
+  }
+
+  for (const { cardId, month, cents } of charges) {
+    if (!cents || !datesOf.has(cardId)) continue;
+    addToCard(cardId, month, "ARS", { kind: "charges", id: null, detail: null, categoryId: null, date: null, number: 1, of: 1, cents, pesosCents: cents });
+  }
+
+  for (const payment of payments.values()) {
+    const { lines } = payment;
+    const mark = marks.find((one) => one.cardId === payment.cardId && one.recurringId === payment.recurringId && one.month === payment.month && one.currency === payment.currency);
+    payment.paidOn = mark?.paidOn ?? null;
+    payment.cents = lines.reduce((sum, { cents }) => sum + cents, 0);
+    payment.estimatedCents = lines.reduce((sum, { pesosCents }) => sum + pesosCents, 0);
+    payment.pesosCents = mark?.cents ?? payment.estimatedCents;
+    if (typeof mark?.cents === "number") {
+      const parts = shareOut(mark.cents, lines.map(({ cents }) => cents));
+      payment.lines = lines.map((line, index) => ({ ...line, pesosCents: parts[index] ?? 0 }));
+    }
+  }
+  const order = (/** @type {Payment} */ { dueOn, month }) => dueOn ?? `${month}-99`;
+  return [...payments.values()].sort((a, b) => (order(a) < order(b) ? -1 : order(a) > order(b) ? 1 : 0));
+}
+
+/** The middle of a month: whatever day he is paid, it falls in his month with that name (CRED-03, without a day). */
+const MIDDLE = 16;
+
+/**
+ * The day a payment counts, which says in which of his months it is: the day he paid it or, until then, the day it is due.
+ * What was not paid when a new month started goes to the new one (CRED-08, CRED-19).
+ * @param {Pick<Payment, "dueOn" | "paidOn" | "month">} payment @param {{ startedOn: string }[]} months
+ */
+export function countsOn({ dueOn, paidOn, month }, months) {
+  if (paidOn) return paidOn;
+  const day = dueOn ?? dayIn(month, MIDDLE);
+  const started = months.map(({ startedOn }) => startedOn).sort().at(-1);
+  return started && started > day ? started : day;
+}

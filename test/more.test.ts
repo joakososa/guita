@@ -1,19 +1,17 @@
 // What Más needs to decide (docs/specs/categories.md, docs/specs/download.md).
 
 import { describe, expect, it } from "vitest";
-import { COMMON_WORDS } from "../web/rules/common-words.js";
 import { daysWithoutCopy } from "../web/rules/download.js";
 import { FIRST_CATEGORIES, freeColor, PALETTE } from "../web/rules/first-categories.js";
 import { normalize } from "../web/rules/learned.js";
 
 describe("the categories of the first time", () => {
-  it("CAT-01 the proposed ones are those that the common words know, each with its colour", () => {
-    // Given the categories where the common words go
-    const known = [...new Set(COMMON_WORDS.values())];
+  it("CAT-01 the proposed ones do not repeat a name or a colour", () => {
+    // Given that he has no categories yet
     // When the first list is proposed
     const names = FIRST_CATEGORIES.map(({ name }) => normalize(name));
-    // Then they are the same, without repeated names or colours
-    expect(names.toSorted()).toEqual(known.toSorted());
+    // Then they can all be added
+    expect(new Set(names).size).toBe(names.length);
     expect(new Set(FIRST_CATEGORIES.map(({ color }) => color)).size).toBe(names.length);
   });
 

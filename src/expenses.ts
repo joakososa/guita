@@ -84,6 +84,7 @@ const fromRow = (row: Row): Expense => ({
 
 /** The columns that may change, in the shape of the table. */
 const toColumns = (expense: Expense) => ({
+  phrase: expense.phrase,
   kind: expense.kind,
   detail: expense.detail,
   amount_cents: expense.amount?.cents ?? null,
@@ -148,7 +149,7 @@ export async function createExpense(session: Session, input: Record<string, unkn
   const { db, userId, actor } = session;
   const id = idFrom(input.id);
   if (!id) return invalid("id must be a UUID");
-  if (typeof input.phrase !== "string" || input.phrase.length > PHRASE_MAX) return invalid(`phrase must be a text of up to ${PHRASE_MAX} characters`);
+  if (!isPhrase(input.phrase)) return invalid(PHRASE_RULE);
   const loadedAt = typeof input.loadedAt === "string" ? new Date(input.loadedAt) : new Date(NaN);
   if (Number.isNaN(loadedAt.getTime())) return invalid("loadedAt must be a date and time");
   const read = await readData(session, input, {
@@ -175,7 +176,7 @@ export async function createExpense(session: Session, input: Record<string, unkn
     version: 1,
     discardedAt: null,
   };
-  const row = { id, user_id: userId, phrase: expense.phrase, loaded_at: expense.loadedAt, created_at: now, ...toColumns(expense) };
+  const row = { id, user_id: userId, loaded_at: expense.loadedAt, created_at: now, ...toColumns(expense) };
   const columns = Object.keys(row);
   const [insert] = await db.batch([
     db.prepare(`INSERT OR IGNORE INTO expenses (${columns.join(", ")}) VALUES (${columns.map(() => "?").join(", ")})`).bind(...Object.values(row)),
@@ -189,13 +190,14 @@ export async function createExpense(session: Session, input: Record<string, unkn
   return existing.phrase === expense.phrase && existing.loadedAt === expense.loadedAt ? { ok: true, value: existing } : conflict(existing);
 }
 
-const CHANGEABLE = ["kind", "detail", "amount", "rate", "categoryId", "date", "payment", "installments", "discarded"];
+const CHANGEABLE = ["phrase", "kind", "detail", "amount", "rate", "categoryId", "date", "payment", "installments", "discarded"];
 
 /** Changes what is sent and leaves the rest; `discarded` discards or restores (MOV-02). */
 export async function updateExpense(session: Session, id: string, input: Record<string, unknown>): Promise<Result<Expense>> {
   const { db, userId, actor } = session;
   if (!Number.isInteger(input.version)) return invalid("version (integer) is required");
   if (input.discarded !== undefined && typeof input.discarded !== "boolean") return invalid("discarded must be true or false");
+  if (input.phrase !== undefined && !isPhrase(input.phrase)) return invalid(PHRASE_RULE);
   if (!CHANGEABLE.some((key) => input[key] !== undefined)) return invalid("nothing to change");
   const before = await find(session, id);
   if (!before) return notFound;
@@ -207,6 +209,7 @@ export async function updateExpense(session: Session, id: string, input: Record<
   const after: Expense = {
     ...before,
     ...read.data,
+    phrase: input.phrase ?? before.phrase,
     pesosCents: pesosOf(read.data),
     updatedAt: now,
     version: before.version + 1,
@@ -310,6 +313,8 @@ async function readData({ db, userId }: Session, input: Record<string, unknown>,
 
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
 const isInteger = (value: unknown, max: number): value is number => Number.isInteger(value) && Math.abs(value as number) <= max;
+const PHRASE_RULE = `phrase must be a text of up to ${PHRASE_MAX} characters`;
+const isPhrase = (value: unknown): value is string => typeof value === "string" && value.length <= PHRASE_MAX;
 const isAmount = (value: unknown): value is NonNullable<Data["amount"]> =>
   isObject(value) && isInteger(value.cents, CENTS_MAX) && value.cents !== 0 && isOneOf(CURRENCIES, value.currency);
 const isRate = (value: unknown): value is NonNullable<Data["rate"]> =>

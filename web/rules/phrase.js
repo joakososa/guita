@@ -17,6 +17,7 @@ import { findLearned, normalize } from "./learned.js";
  * @property {Category[]} categories the ones not archived
  * @property {Card[]} cards
  * @property {import("./learned.js").Learned} learned
+ * @property {"ARS" | "USD"} [currency] the one he chose by hand: then the phrase does not decide it
  *
  * @typedef {object} Reading
  * @property {Amount | null} amount negative when somebody gives him money back
@@ -65,7 +66,7 @@ export function readPhrase(text, context) {
   const { installments, eachAt } = takeInstallments(tokens);
   const date = takeDate(tokens, context.today);
   const payment = takePayment(tokens, context.cards, installments);
-  const amount = takeAmount(tokens, installments, eachAt);
+  const amount = takeAmount(tokens, installments, eachAt, context.currency);
   const debt = takeDebt(tokens);
 
   /** @type {Reading} */
@@ -280,8 +281,8 @@ function nameLength(tokens, at, name) {
 
 // ---------- amount ----------
 
-/** @param {Token[]} tokens @param {number} installments @param {number | null} eachAt @returns {Amount | null} */
-function takeAmount(tokens, installments, eachAt) {
+/** @param {Token[]} tokens @param {number} installments @param {number | null} eachAt @param {Amount["currency"]} [chosen] @returns {Amount | null} */
+function takeAmount(tokens, installments, eachAt, chosen) {
   /** @type {Candidate[]} */
   const candidates = [];
   for (let i = 0; i < tokens.length; ) {
@@ -296,13 +297,14 @@ function takeAmount(tokens, installments, eachAt) {
   const each = candidates.find((candidate) => candidate.from === eachAt);
   const best = each ?? candidates[0];
   if (!best) return null;
-  const cents = centsOf(best) * (each ? installments : 1);
+  const inDollars = chosen ? chosen === "USD" : best.dollars;
+  const cents = centsOf({ ...best, dollars: inDollars || best.dollars }) * (each ? installments : 1);
   if (cents <= 0 || !Number.isSafeInteger(cents)) return null;
   use(tokens, best.from, best.to);
   // "60 mil en 3 cuotas de 20 mil" says the total twice.
   const total = each && candidates.find((candidate) => candidate !== each && centsOf(candidate) === cents);
   if (total) use(tokens, total.from, total.to);
-  return { cents, currency: best.dollars ? "USD" : "ARS" };
+  return { cents, currency: inDollars ? "USD" : "ARS" };
 }
 
 /** A bare number under 100 is in thousands (PHR-02). @param {Candidate} candidate */
@@ -420,6 +422,13 @@ function readGroup(tokens, i) {
     to += 2;
   }
   return { to, value, inWords: true, exact: false };
+}
+
+/** Cents of a figure typed in a field, taken literally; null if there is none. @param {string} text */
+export function readFigures(text) {
+  const written = text.replace(/[^\d.,]/g, "").replace(/^[.,]+|[.,]+$/g, "");
+  const cents = written ? Math.round(parseFigures(written) * 100) : 0;
+  return cents > 0 && Number.isSafeInteger(cents) ? cents : null;
 }
 
 /** "14.000", "14,000", "1.234,56", "35,50". Groups of three figures are thousands. @param {string} figures */

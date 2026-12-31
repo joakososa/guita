@@ -1,0 +1,195 @@
+// What the phone knows: a copy of what the server last said, and the expenses not sent yet (LOAD-07). The screens read
+// `data`; only this file changes it.
+
+import { missingOf, pesosOf } from "./rules/expense.js";
+import { api, read } from "./lib/api.js";
+import { today } from "./lib/format.js";
+
+const DATA_KEY = "guita.data";
+const OUTBOX_KEY = "guita.outbox";
+
+/**
+ * The expenses not sent yet, as the API takes them. `error` is why the server refused one. `tried` says that it may have
+ * arrived without an answer: from then on it is sent as it was, and what he changed later goes after it, in `then`.
+ */
+let outbox = readLocal(OUTBOX_KEY, []);
+
+export const data = {
+  categories: [],
+  cards: [],
+  /** Without the ambiguous ones, as the rules want it. */
+  learned: { phrases: {}, words: {} },
+  learnedUntil: null,
+  month: "",
+  expenses: [],
+  toComplete: [],
+  dollar: { rate: null, outdated: true },
+  ...readLocal(DATA_KEY, {}),
+};
+
+// ---------- the device (best effort: it can be unavailable or cleared) ----------
+
+function readLocal(key, fallback) {
+  try {
+    return JSON.parse(localStorage.getItem(key)) ?? fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+function writeLocal(key, value) {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function setOutbox(items) {
+  outbox = items;
+  return writeLocal(OUTBOX_KEY, outbox);
+}
+
+// ---------- reading ----------
+
+export const categoryOf = (id) => data.categories.find((category) => category.id === id);
+export const cardOf = (id) => data.cards.find((card) => card.id === id);
+
+/** What the rules need to read a phrase. */
+export const context = () => ({
+  today: today(),
+  categories: data.categories.filter((category) => !category.archivedAt),
+  cards: data.cards.filter((card) => !card.archivedAt),
+  learned: data.learned,
+  dollar: data.dollar.rate,
+});
+
+/** The ones on the phone first, with `unsent`, as if they were already saved. */
+function all(saved) {
+  const waiting = outbox
+    .map((item) => ({ ...item, ...item.then }))
+    .filter((item) => !item.discarded)
+    .map((item) => ({ ...item, pesosCents: pesosOf(item), version: 0, discardedAt: null, unsent: true }))
+    .reverse();
+  const ids = new Set(outbox.map(({ id }) => id));
+  return [...waiting, ...saved.filter(({ id }) => !ids.has(id))];
+}
+
+const isComplete = (expense) => missingOf(expense).length === 0;
+export const expensesToComplete = () => all(data.toComplete).filter((expense) => !isComplete(expense));
+export const expensesOfToday = () => all(data.expenses).filter((expense) => expense.date === today() && isComplete(expense));
+export const findExpense = (id) => all([...data.toComplete, ...data.expenses]).find((expense) => expense.id === id);
+
+// ---------- with the server ----------
+
+let running = Promise.resolve();
+/** One thing at a time with the server, so that an expense is never sent twice nor undone while it is being sent. */
+function inTurn(task) {
+  const result = running.then(task);
+  running = result.catch(() => {});
+  return result;
+}
+
+/** Sends what is waiting and brings everything up to date. */
+export const refresh = () =>
+  inTurn(async () => {
+    await sendWaiting();
+    const month = today().slice(0, 7);
+    const since = data.learnedUntil ? `?since=${encodeURIComponent(data.learnedUntil)}` : "";
+    const [categories, cards, learned, expenses, toComplete, dollar] = await Promise.all(
+      ["categories", "cards", `learned${since}`, `expenses?month=${month}`, "expenses?state=to_complete", "dollar"].map((path) => read(`/api/${path}`)),
+    );
+    Object.assign(data, { categories, cards, month, expenses, toComplete, dollar });
+    learn(learned);
+    writeLocal(DATA_KEY, data);
+  });
+
+export const send = () =>
+  inTurn(async () => {
+    if (await sendWaiting()) {
+      learn(await read(`/api/learned${data.learnedUntil ? `?since=${encodeURIComponent(data.learnedUntil)}` : ""}`));
+      writeLocal(DATA_KEY, data);
+    }
+  });
+
+/** @returns how many arrived */
+async function sendWaiting() {
+  let sent = 0;
+  for (const item of outbox.filter(({ error }) => !error)) {
+    replace({ ...item, tried: true });
+    let { status, data: answer } = await api("POST", "/api/expenses", item);
+    if (item.then && (status === 200 || status === 201)) {
+      ({ status, data: answer } = await api("PATCH", `/api/expenses/${item.id}`, { version: answer.version, ...item.then }));
+      if (status === 409) [status, answer] = [200, answer.current]; // changed on another device: that one counts
+    }
+    if (status === 200 || status === 201) {
+      keep(answer);
+      setOutbox(outbox.filter(({ id }) => id !== item.id));
+      sent++;
+    } else if (status >= 400 && status < 500) {
+      // It stays on the phone: an expense is never lost, and he can correct it.
+      replace({ ...item, tried: false, error: answer?.error ?? String(status) });
+    } else {
+      throw new Error(`The server could not save: ${status}`);
+    }
+  }
+  return sent;
+}
+
+const replace = (item) => setOutbox(outbox.map((other) => (other.id === item.id ? item : other)));
+
+/** An expense as the server has it now, in the lists where it belongs. */
+function keep(expense) {
+  const without = (list) => list.filter(({ id }) => id !== expense.id);
+  const isIn = !expense.discardedAt;
+  data.expenses = [...(isIn && expense.date.startsWith(data.month) ? [expense] : []), ...without(data.expenses)].sort(newestFirst);
+  data.toComplete = [...(isIn && !isComplete(expense) ? [expense] : []), ...without(data.toComplete)].sort(newestFirst);
+  writeLocal(DATA_KEY, data);
+}
+
+const newestFirst = (a, b) => (a.date === b.date ? (a.loadedAt < b.loadedAt ? 1 : -1) : a.date < b.date ? 1 : -1);
+
+function learn(rows) {
+  for (const { kind, text, categoryId, ambiguous, forgotten, updatedAt } of rows) {
+    const table = kind === "phrase" ? data.learned.phrases : data.learned.words;
+    if (ambiguous || forgotten) delete table[text];
+    else table[text] = categoryId;
+    if (!data.learnedUntil || updatedAt > data.learnedUntil) data.learnedUntil = updatedAt;
+  }
+}
+
+// ---------- his changes ----------
+
+/** Keeps a new expense on the phone, to be sent with `send`. False if the phone could not keep it. */
+export function add(body) {
+  const item = { id: crypto.randomUUID(), ...body, loadedAt: new Date().toISOString() };
+  return { id: item.id, kept: setOutbox([...outbox, item]) };
+}
+
+/**
+ * Changes an expense, sent or not. `current` is how it is now if it changed somewhere else (MOV-04).
+ * @returns {Promise<{ ok: boolean, current?: any }>}
+ */
+export const change = (id, version, body) =>
+  inTurn(async () => {
+    const waiting = outbox.find((item) => item.id === id);
+    if (waiting) {
+      const { error, ...item } = waiting;
+      if (item.tried) replace({ ...item, then: { ...item.then, ...body } });
+      else if (body.discarded) setOutbox(outbox.filter((other) => other.id !== id));
+      else replace({ ...item, ...body });
+      return { ok: true };
+    }
+    // Sent while he was looking at it as "sin enviar": its first version is the one he saw.
+    const { status, data: answer } = await api("PATCH", `/api/expenses/${id}`, { version: version || 1, ...body });
+    if (status === 200) {
+      keep(answer);
+      return { ok: true, current: answer };
+    }
+    if (status === 409) {
+      keep(answer.current);
+      return { ok: false, current: answer.current };
+    }
+    throw new Error(answer?.error ?? `The server could not save: ${status}`);
+  });

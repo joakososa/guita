@@ -4,7 +4,7 @@
 import { describe, expect, it } from "vitest";
 import { valuesOf } from "../web/rules/draft.js";
 import { readFigures } from "../web/rules/phrase.js";
-import { dayName, daysIn, money, monthsUntil } from "../web/lib/format.js";
+import { dayName, daysBetween, money, monthsBetween } from "../web/lib/format.js";
 
 const context = {
   today: "2027-01-15",
@@ -144,12 +144,10 @@ describe("Figures", () => {
     expect(readFigures(text)).toBe(cents);
   });
 
-  it("DAY-05 the months go back past the end of the year, with all their days", () => {
-    // Given January
-    // When the previous months and the days of a February are asked for
-    // Then December is of the previous year, and leap years have 29 days
-    expect(monthsUntil("2027-01", 3)).toEqual(["2027-01", "2026-12", "2026-11"]);
-    expect([daysIn("2027-02").at(-1), daysIn("2028-02").at(-1), daysIn("2027-12").length]).toEqual(["2027-02-28", "2028-02-29", 31]);
+  it("VIEW-08 the days of a month of his go on past the end of the year and of February", () => {
+    expect(daysBetween("2026-12-30", "2027-01-02")).toEqual(["2026-12-30", "2026-12-31", "2027-01-01", "2027-01-02"]);
+    expect(daysBetween("2028-02-01", "2028-03-01").slice(-2)).toEqual(["2028-02-29", "2028-03-01"]);
+    expect(monthsBetween("2026-12-30", "2027-02-02")).toEqual(["2026-12", "2027-01", "2027-02"]);
   });
 
   it("each day is called as he would", () => {

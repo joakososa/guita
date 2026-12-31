@@ -1,7 +1,7 @@
 // The numbers of the month and its budget (docs/specs/budget.md, docs/specs/views.md). Given-When-Then. All invented.
 
 import { describe, expect, it } from "vitest";
-import { biggest, daysLeft, deviationsOf, groupPaceOf, leftOver, leftToShare, linesOf, nameMonth, paceOf, periodOf, suggestionOf } from "../web/rules/month.js";
+import { biggest, daysLeft, deviationsOf, groupPaceOf, leftOver, leftToShare, linesOf, nameMonth, paceOf, periodsUntil, periodOf, suggestionOf } from "../web/rules/month.js";
 
 const pesos = (amount: number) => amount * 100;
 const CATEGORIES = [
@@ -250,6 +250,24 @@ describe("The name and the length of a month", () => {
     expect(daysLeft("2027-01-04", "2027-01-04")).toBe(31);
     expect(daysLeft("2027-01-04", "2027-02-03")).toBe(1);
     expect(daysLeft("2027-01-04", "2027-02-09")).toBe(0);
+  });
+});
+
+describe("The months he can choose in Días", () => {
+  it("VIEW-08, BUD-09 they are his, from one payday to the next, and calendar ones before the first", () => {
+    // Given that he was paid on December 10 and on January 8
+    const months = [{ startedOn: "2027-01-08" }, { startedOn: "2026-12-10" }];
+    // When it is January 20
+    expect(periodsUntil("2027-01-20", months, 4)).toEqual([
+      { from: "2027-01-08", to: null, isHis: true },
+      { from: "2026-12-10", to: "2027-01-07", isHis: true },
+      { from: "2026-12-01", to: "2026-12-09", isHis: false },
+      { from: "2026-11-01", to: "2026-11-30", isHis: false },
+    ]);
+  });
+
+  it("BUD-09 without any month of his they are all calendar ones", () => {
+    expect(periodsUntil("2028-03-05", [], 3).map(({ from, to }) => [from, to])).toEqual([["2028-03-01", "2028-03-31"], ["2028-02-01", "2028-02-29"], ["2028-01-01", "2028-01-31"]]);
   });
 });
 

@@ -114,14 +114,14 @@ type Invalid = { ok: false; error: "invalid"; message: string };
 /** The expenses of a month, the ones to complete or the discarded ones: what the app asks for. */
 export async function findExpenses(session: Session, { month, state }: { month?: string; state?: string }): Promise<{ ok: true; value: Expense[] } | Invalid> {
   if ((month === undefined) === (state === undefined)) return invalid("use either month or state");
-  if (month !== undefined && !MONTH.test(month)) return invalid("month must be like 2027-01");
+  if (month !== undefined && !isMonth(month)) return invalid("month must be like 2027-01");
   if (state !== undefined && !isOneOf(["to_complete", "discarded"], state)) return invalid("state must be to_complete or discarded");
   return { ok: true, value: await listExpenses(session, { month, state }) };
 }
 
 /** The totals of a month and of its days (DAY-01 to DAY-05). */
 export async function monthTotals(session: Session, month: string): Promise<{ ok: true; value: { month: string } & ReturnType<typeof daysOf> } | Invalid> {
-  if (!MONTH.test(month)) return invalid("month must be like 2027-01");
+  if (!isMonth(month)) return invalid("month must be like 2027-01");
   return { ok: true, value: { month, ...daysOf(await listExpenses(session, { month })) } };
 }
 
@@ -330,6 +330,8 @@ const isAmount = (value: unknown): value is NonNullable<Data["amount"]> =>
 const isRate = (value: unknown): value is NonNullable<Data["rate"]> =>
   isObject(value) && isInteger(value.cents, RATE_MAX) && value.cents > 0 && isOneOf(RATE_SOURCES, value.source) && isDay(value.day);
 const isOneOf = <T extends string>(options: readonly T[], value: unknown): value is T => options.includes(value as T);
+
+export const isMonth = (value: unknown): value is string => typeof value === "string" && MONTH.test(value);
 
 export function isDay(value: unknown): value is string {
   if (typeof value !== "string" || !/^20\d\d-\d\d-\d\d$/.test(value)) return false;

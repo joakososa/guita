@@ -38,3 +38,15 @@ What is saved (`test/budgets.test.ts`; BUD-16, BUD-18 and BUD-19 in `test/income
 | | BUD-18 it can be corrected, taken out and put back · BUD-18 sending it again… · BUD-18 a month that ended… · BUD-18 an income with … is refused | |
 | BUD-19 (what was left of the month) | BUD-19 the new month says how much was left… · BUD-19 the first month has nothing before it | It is never added by itself, and only once if he adds it |
 | ADR-0005, ADR-0006, ADR-0019 | The three of "Safety" · ADR-0005 the change … is refused | Old versions, the record of changes, and somebody else's month; also with the incomes |
+
+On the screen (`e2e/month.spec.ts`, each test with somebody new, so that nobody has months from another test):
+
+| Requirement | Test | What it proves |
+| --- | --- | --- |
+| BUD-01, BUD-03, BUD-11 | BUD-01, BUD-03, BUD-11 the first month… | From "Cobré" to the month started, with the example of the spec |
+| BUD-02, BUD-10, BUD-19 | BUD-02, BUD-10, BUD-19 the next month comes with suggestions… | What he estimated and spent next to each field; what was left is added only with his tap |
+| BUD-03 (it does not start below zero) | BUD-03 below zero it says how much to cut… | It says so while he writes, he can leave and come back, and with exactly zero it starts |
+| BUD-07, BUD-08 | BUD-07, BUD-08 while he builds it he can correct the day, and leave it | Leaving it can be undone too |
+| BUD-05, BUD-17 | VIEW-04, BUD-05 each category has its bar… | What is not counted yet is said |
+| BUD-05 (without connection) | BUD-05 without connection it shows the last month it knew | |
+| The name of a month | The name and the length of a month (`test/month.test.ts`) | It is the one where most of its days are |

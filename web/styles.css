@@ -192,3 +192,31 @@ dialog h2 { margin-bottom: 12px; font-size: 1.44rem; }
 .list-text { min-height: 190px; margin: 8px 0 14px; padding: 10px 12px; font: 400 1rem/1.5 Archivo, system-ui, sans-serif; color: var(--text); border: 1.5px solid var(--edge); border-radius: 12px; }
 .list-text::placeholder { color: var(--muted); }
 .list-text:focus-visible { outline: 2.5px solid var(--text); border-color: var(--text); }
+
+/* ---------- month ---------- */
+:root { --track: light-dark(#e4e6e8, #2b2e31); --over: #e0262e; }
+.between { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.planned { padding: 14px 0; }
+.bar { position: relative; height: 16px; margin: 7px 0; border-radius: 5px; background: var(--track); }
+.bar i { position: absolute; top: 0; bottom: 0; background: var(--c); }
+.bar i:first-child { border-radius: 5px 0 0 5px; }
+.bar i.full { border-radius: 5px; }
+.bar .over { background: var(--over); box-shadow: -2px 0 0 var(--bg); border-radius: 0 5px 5px 0; }
+.bar u { position: absolute; top: -5px; bottom: -5px; width: 3px; margin-left: -1px; border-radius: 2px; background: var(--text); box-shadow: 0 0 0 2px var(--bg); }
+.key { display: flex; align-items: center; gap: 8px; }
+.key i { width: 3px; height: 18px; border-radius: 2px; background: var(--text); }
+.strip { display: flex; gap: 2px; height: 44px; margin: 16px 0 12px; border-radius: 8px; background: #ffffff1f; overflow: hidden; }
+.strip i { min-width: 3px; background: var(--c); }
+.figures { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 16px; font-size: 0.875rem; line-height: 1.35; color: #ffffffb8; }
+.figures b { display: block; font-size: 1.06rem; color: #fff; }
+.in { flex: none; width: 132px; margin: 0; text-align: right; font-weight: 650; }
+.hero label { display: block; font-size: 0.94rem; }
+.hero input { margin: 4px 0 0; color: #fff; background: none; border-color: #ffffff55; }
+.hero input:focus-visible { outline-color: #fff; }
+.hero input.big { min-height: 56px; padding: 0 0 4px; border: 0; border-bottom: 2px solid #ffffff55; border-radius: 0; }
+.day-paid { margin-top: 14px; }
+.day-paid input { color-scheme: dark; }
+.foot { position: sticky; bottom: calc(-32px - env(safe-area-inset-bottom)); z-index: 1; margin: 18px -16px calc(-32px - env(safe-area-inset-bottom)); padding: 14px 16px 18px; border-top: 1px solid var(--line); background: var(--bg); }
+.foot .left { font-size: 1.44rem; font-weight: 800; }
+#left-over .btn:not(.link) { background: var(--bg); }
+.hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }

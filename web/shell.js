@@ -16,7 +16,7 @@ let onSheet = null;
 let toastTimer;
 let onUndo = null;
 
-/** The screen on show: its `key`, `title()`, `view()`, `actions` by the `data-act` of each button, `onInput(target)`,
+/** The screen on show: its `key`, the `tab` it belongs to if it is not one, `title()`, `view()`, `actions` by the `data-act` of each button, `onInput(target)`,
  * `onChange(target)`, `corner()` for what goes next to the title, and `load()` to bring what only it needs. */
 export function show(next) {
   screen = next;
@@ -42,7 +42,7 @@ export function render({ keepScroll = false } = {}) {
   put($("#corner"), html`${screen.corner?.()}<button class="btn" data-act="${isTab() ? "more" : "closeMore"}">${isTab() ? "Más" : "Cerrar"}</button>`);
   put(
     $("#tabs"),
-    tabs.map(({ key, label, icon }) => html`<button data-act="tab" data-key="${key}" ${key === screen.key && html`aria-current="page"`}>
+    tabs.map(({ key, label, icon }) => html`<button data-act="tab" data-key="${key}" ${key === (screen.tab ?? screen.key) && html`aria-current="page"`}>
       <span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${icon}" /></svg></span>${label}</button>`),
   );
   put($("#view"), screen.view());

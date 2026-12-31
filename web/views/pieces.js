@@ -18,6 +18,17 @@ export const named = (category) => {
   const parent = categoryOf(category?.parentId);
   return html`<span class="cat">${dot(category)}<span>${parent && html`<span class="meta">${parent.name} ›</span> `}${category?.name}</span></span>`;
 };
+/** What was spent of what was planned, in red what went over, and a line where it should be (docs/design.md). The text next to
+ * it says the same. */
+export function bar({ color, spent, plan, at = null }) {
+  const max = Math.max(spent, plan ?? 0, at ?? 0, 1);
+  const part = (cents) => `${(Math.max(0, cents) / max) * 100}%`;
+  const inside = plan === null ? spent : Math.min(spent, plan);
+  return html`<div class="bar" style="--c:${color ?? "#8a8d91"}" aria-hidden="true"><i class="${inside === max && "full"}" style="width:${part(inside)}"></i>${
+    spent > inside && html`<i class="over" style="left:${part(inside)};width:${part(spent - inside)}"></i>`
+  }${at !== null && html`<u style="left:${part(at)}"></u>`}</div>`;
+}
+export const figure = (cents, label) => html`<div><b class="num">${money(cents)}</b> ${label}</div>`;
 export const paidWith = ({ method, cardId }) => (method === "card" && cardOf(cardId)?.name) || PAYMENTS[method];
 export const unsent = (expense) =>
   expense.unsent && html` · <b class="pill ${expense.error ? "bad" : "warn"}">${expense.error ? "no se pudo enviar" : "sin enviar"}</b>`;

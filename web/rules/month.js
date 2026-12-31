@@ -8,7 +8,7 @@ const DAY = 24 * 60 * 60 * 1000;
 const MARGIN = 1.1;
 
 /**
- * @typedef {{ id: string, name: string, parentId?: string | null, role?: string | null, archivedAt?: string | null }} Category
+ * @typedef {{ id: string, name: string, parentId?: string | null, role?: string | null, archivedAt?: string | null, paced?: boolean }} Category
  * @typedef {{ categoryId: string | null, pesosCents: number | null, payment: { method: "account" | "cash" | "card" } }} Expense
  *
  * @typedef {object} Estimate one he put, oldest first; an adjustment is another one (BUD-04)
@@ -153,6 +153,33 @@ export function paceOf({ cents, spent, startedOn, today, paced = true }) {
   const expected = Math.round(cents * Math.min(1, Math.max(0, part)));
   return { expected, fast: spent > Math.round(expected * MARGIN) };
 }
+
+/**
+ * The pace of a category: the one of what it has inside (VIEW-04). What is paid all at once counts as what was spent, so
+ * that it moves the line and never makes it look fast nor slow (BUD-16).
+ * @param {Group} group @param {{ startedOn: string, today: string, categories: Category[] }} month
+ */
+export function groupPaceOf(group, { startedOn, today, categories }) {
+  const unpaced = new Set(categories.filter(({ paced }) => paced === false).map(({ id }) => id));
+  let expected = 0;
+  let still = 0;
+  let paced = 0;
+  let isPaced = false;
+  for (const line of single([group])) {
+    const pace = paceOf({ cents: line.adjusted, spent: line.spent, startedOn, today, paced: !unpaced.has(line.categoryId ?? "") });
+    if (unpaced.has(line.categoryId ?? "")) still += line.spent;
+    else paced += line.spent;
+    if (pace.expected !== null) isPaced = true;
+    expected += pace.expected ?? 0;
+  }
+  return isPaced ? { expected: expected + still, fast: paced > Math.round(expected * MARGIN) } : { expected: null, fast: false };
+}
+
+/** The month its name comes from: where most of its days are. @param {string} startedOn @returns {string} YYYY-MM */
+export const nameMonth = (startedOn) => dayOf(dayNumber(startedOn) + 15).slice(0, 7);
+
+/** Today included, until a month after he was paid; 0 if it already passed. @param {string} startedOn @param {string} today */
+export const daysLeft = (startedOn, today) => Math.max(0, monthLater(startedOn) - dayNumber(today));
 
 /** What did not go as planned (VIEW-02), the largest first. @param {Group[]} groups */
 export function deviationsOf(groups) {

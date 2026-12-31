@@ -2,7 +2,7 @@
 // Never caches /api (private data, and Access must see every API request).
 // Bump VERSION whenever a shell file changes.
 
-const VERSION = "guita-shell-v3";
+const VERSION = "guita-shell-v4";
 // "/" and not "/index.html": the assets server redirects /index.html to /, and a redirected response cannot be
 // used to answer a navigation (the app would not open offline).
 const SHELL = [
@@ -19,10 +19,12 @@ const SHELL = [
   "/rules/expense.js",
   "/rules/first-categories.js",
   "/rules/learned.js",
+  "/rules/month.js",
   "/rules/phrase.js",
   "/shell.js",
   "/store.js",
   "/styles.css",
+  "/views/build.js",
   "/views/cards.js",
   "/views/categories.js",
   "/views/days.js",
@@ -31,6 +33,7 @@ const SHELL = [
   "/views/learned.js",
   "/views/lists.js",
   "/views/load.js",
+  "/views/month.js",
   "/views/more.js",
   "/views/pieces.js",
   "/manifest.webmanifest",

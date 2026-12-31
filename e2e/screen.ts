@@ -1,6 +1,7 @@
 // What the browser tests share: opening the app and loading expenses. Every phrase and amount is invented.
 
-import { expect, type APIRequestContext, type Page } from "@playwright/test";
+import { randomUUID } from "node:crypto";
+import { expect, test as base, type APIRequestContext, type Page } from "@playwright/test";
 
 /** A word that no other test uses, so that they do not teach each other's expenses to the app. */
 export const unique = (label: string) => `${label} ${Math.random().toString(36).replace(/[^a-z]/g, "").slice(0, 7)}`;
@@ -9,6 +10,10 @@ export async function open(page: Page) {
   await page.goto("/");
   await updated(page);
 }
+/** Each test is somebody new, with nothing loaded: his months are one after the other, so two tests cannot share them. */
+export const asSomebodyNew = base.extend({
+  extraHTTPHeaders: async ({}, use) => use({ "X-Test-Person": randomUUID() }),
+});
 /** Waits until the app has what the server says now. */
 export const updated = (page: Page) => expect(page.locator("body")).toHaveAttribute("data-updated", /./);
 

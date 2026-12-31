@@ -30,6 +30,9 @@ const MONTHS = "enero febrero marzo abril mayo junio julio agosto septiembre oct
 /** "enero". @param {string} month YYYY-MM */
 export const monthName = (month) => MONTHS[Number(month.slice(5, 7)) - 1] ?? "";
 
+/** "10/1". @param {string} day */
+export const shortDay = (day) => `${Number(day.slice(8))}/${Number(day.slice(5, 7))}`;
+
 /** That month and the ones before it, from newest to oldest. @param {string} month YYYY-MM @param {number} count */
 export function monthsUntil(month, count) {
   const last = Number(month.slice(0, 4)) * 12 + Number(month.slice(5, 7)) - 1;

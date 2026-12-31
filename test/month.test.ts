@@ -1,7 +1,7 @@
 // The numbers of the month and its budget (docs/specs/budget.md, docs/specs/views.md). Given-When-Then. All invented.
 
 import { describe, expect, it } from "vitest";
-import { biggest, deviationsOf, leftOver, leftToShare, linesOf, paceOf, periodOf, suggestionOf } from "../web/rules/month.js";
+import { biggest, daysLeft, deviationsOf, groupPaceOf, leftOver, leftToShare, linesOf, nameMonth, paceOf, periodOf, suggestionOf } from "../web/rules/month.js";
 
 const pesos = (amount: number) => amount * 100;
 const CATEGORIES = [
@@ -210,6 +210,46 @@ describe("Where the spending should be by today", () => {
   it("BUD-16 what is paid all at once has no pace, nor what has no estimate", () => {
     expect(today("2027-04-06", 60_000, { paced: false })).toEqual({ expected: null, fast: false });
     expect(today("2027-04-06", 60_000, { cents: null })).toEqual({ expected: null, fast: false });
+  });
+});
+
+describe("The bar of a category", () => {
+  // Given a month of 30 days in its 15th day
+  const when = { startedOn: "2027-04-05", today: "2027-04-19" };
+  const pace = (estimates: ReturnType<typeof plan>[], expenses: ReturnType<typeof spend>[], unpaced: string[] = []) =>
+    groupPaceOf(line(lines(estimates, expenses), "salidas"), { ...when, categories: CATEGORIES.map((one) => ({ ...one, paced: !unpaced.includes(one.id) })) });
+
+  it("VIEW-04, BUD-15 a category should be where its sub-categories should be", () => {
+    expect(pace([plan("citas", 60_000), plan("amigos", 40_000)], [spend("citas", 50_000)])).toEqual({ expected: pesos(50_000), fast: false });
+    expect(pace([plan("citas", 60_000), plan("amigos", 40_000)], [spend("citas", 56_000)])).toEqual({ expected: pesos(50_000), fast: true });
+  });
+
+  it("VIEW-04, BUD-16 what is paid all at once does not make it look fast nor slow", () => {
+    // Given Amigos without a pace, paid in full
+    const estimates = [plan("citas", 60_000), plan("amigos", 40_000)];
+    expect(pace(estimates, [spend("citas", 30_000), spend("amigos", 40_000)], ["amigos"])).toEqual({ expected: pesos(70_000), fast: false });
+    expect(pace(estimates, [spend("citas", 34_000), spend("amigos", 40_000)], ["amigos"]).fast).toBe(true);
+    // When nothing inside has a pace, there is no line
+    expect(pace(estimates, [spend("amigos", 40_000)], ["amigos", "citas"])).toEqual({ expected: null, fast: false });
+    expect(pace([], [spend("citas", 5_000)])).toEqual({ expected: null, fast: false });
+  });
+});
+
+describe("The name and the length of a month", () => {
+  it.each([
+    ["2027-01-04", "2027-01"],
+    ["2027-01-16", "2027-01"],
+    ["2027-01-17", "2027-02"],
+    ["2026-12-31", "2027-01"],
+    ["2026-12-04", "2026-12"],
+  ])("BUD-01 the one that starts on %s is called %s: where most of its days are", (startedOn, month) => {
+    expect(nameMonth(startedOn)).toBe(month);
+  });
+
+  it("VIEW-04 it says how many days are left until he is likely to be paid again", () => {
+    expect(daysLeft("2027-01-04", "2027-01-04")).toBe(31);
+    expect(daysLeft("2027-01-04", "2027-02-03")).toBe(1);
+    expect(daysLeft("2027-01-04", "2027-02-09")).toBe(0);
   });
 });
 

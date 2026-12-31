@@ -78,7 +78,7 @@ describe("API contract (docs/contracts/openapi.yaml)", () => {
 
   it.each([
     ["/api/categories", { name: "De contrato", color: "#2f6fde" }],
-    ["/api/cards", { name: "De contrato" }],
+    ["/api/cards", { name: "De contrato", owner: "Ana", dates: { from: "2027-01", closingDay: 25, dueDay: 5, dollarsDay: 28 } }],
   ])("%s: every answer matches the contract", async (path, data) => {
     // Given a new one
     const id = crypto.randomUUID();

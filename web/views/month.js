@@ -1,13 +1,13 @@
 // Mes: how the month he started is going (docs/specs/views.md), and where the next one begins (BUD-01).
 
-import { readFigures } from "../rules/phrase.js";
 import { biggest, daysLeft, deviationsOf, nameMonth } from "../rules/month.js";
-import { capital, figures, money, monthName, today } from "../lib/format.js";
+import { capital, money, monthName, today } from "../lib/format.js";
 import { html } from "../lib/html.js";
-import { attempt, loadScreen, openSheet, render, show } from "../shell.js";
-import { categoryOf, changeBudget, data, draftMonth, expensesBetween, openMonth, readBudgets, readPast } from "../store.js";
+import { loadScreen, render, show } from "../shell.js";
+import { categoryOf, data, draftMonth, expensesBetween, openMonth, readBudgets, readPast } from "../store.js";
 import * as build from "./build.js";
 import * as category from "./category.js";
+import * as income from "./income.js";
 import { bar, figure, lineRow, named, notOnPhone, orNothing } from "./pieces.js";
 
 export const key = "month";
@@ -100,7 +100,8 @@ const nameOfLine = ({ categoryId, undetailed }) => {
 
 // ---------- the budget (VIEW-04) ----------
 
-function plan({ startedOn, endsOn, lines }) {
+function plan(budget) {
+  const { startedOn, endsOn, lines } = budget;
   const isUsed = ({ spent, adjusted }) => spent || adjusted;
   const unused = lines.filter((line) => !isUsed(line) && categoryOf(line.categoryId)?.role !== "card_charges");
   const rowOf = (line) => lineRow(line, { name: nameOfLine(line), color: colorOf(line), startedOn: !endsOn && startedOn, act: "category" });
@@ -108,7 +109,8 @@ function plan({ startedOn, endsOn, lines }) {
     <ul class="list" id="plan">${orNothing(lines.filter(isUsed).map(rowOf), "No estimaste ni gastaste nada.")}</ul>
     <p class="meta">Lo que pagaste con tarjeta no cuenta todavía: entra por lo que pagás de tarjetas en el mes.</p>
     ${!endsOn && unused.length > 0 && html`<h2 class="sec">Sin usar este mes</h2>
-      <ul class="list" id="unused">${unused.map((line) => html`<li><button class="item" data-act="category" data-id="${line.categoryId}">${nameOfLine(line)}<span class="meta" aria-hidden="true">›</span></button></li>`)}</ul>`}`;
+      <ul class="list" id="unused">${unused.map((line) => html`<li><button class="item" data-act="category" data-id="${line.categoryId}">${nameOfLine(line)}<span class="meta" aria-hidden="true">›</span></button></li>`)}</ul>`}
+    ${income.incomes(budget)}`;
 }
 
 // ---------- where he spends the most (VIEW-06) ----------
@@ -156,8 +158,6 @@ function deviations({ lines }) {
 
 const PARTS = { plan: { label: "Presupuesto", view: plan }, top: { label: "Dónde gasto más", view: top }, deviations: { label: "Desviaciones", view: deviations } };
 
-// ---------- the next month ----------
-
 export const actions = {
   part({ dataset }) {
     part = dataset.part;
@@ -165,28 +165,7 @@ export const actions = {
   },
   category: ({ dataset }) => category.open(dataset.id || null),
   goOn: () => build.open(draftMonth().id),
-  /** The salary of the last month is already there (BUD-01), and the day is today (BUD-07). */
-  paid: () =>
-    openSheet(
-      html`<h2>Cobré</h2>
-        <label>¿Cuánto cobraste?<input name="salary" inputmode="decimal" autocomplete="off" value="${openMonth() && figures(openMonth().salaryCents)}" /></label>
-        <label>¿Qué día?<input name="day" type="date" value="${today()}" max="${today()}" /></label>
-        <p class="pill bad" data-error hidden></p>
-        <div class="row"><button type="button" class="btn" data-act="close">Cancelar</button><button class="btn primary grow">Armar el mes</button></div>`,
-      (text, form) => {
-        const salaryCents = readFigures(text);
-        const startedOn = form.get("day");
-        const last = openMonth();
-        if (!salaryCents) return "Poné cuánto cobraste.";
-        if (!startedOn || startedOn > today()) return "Fijate el día.";
-        if (last && startedOn <= last.startedOn) return `Tiene que ser después de cuando empezó ${nameOf(last)}.`;
-        attempt(async () => {
-          const { current } = await changeBudget("POST", "/api/budgets", { id: crypto.randomUUID(), startedOn, salaryCents });
-          build.open(current.id, current);
-        });
-        return null;
-      },
-    ),
+  ...income.actions,
 };
 
 const self = { key, title, corner, view, load, onChange, get actions() { return actions; } };

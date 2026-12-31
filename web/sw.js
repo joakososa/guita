@@ -31,6 +31,7 @@ const SHELL = [
   "/views/days.js",
   "/views/discarded.js",
   "/views/downloads.js",
+  "/views/income.js",
   "/views/learned.js",
   "/views/lists.js",
   "/views/load.js",

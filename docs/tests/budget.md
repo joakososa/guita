@@ -50,5 +50,7 @@ On the screen (`e2e/month.spec.ts`, each test with somebody new, so that nobody 
 | BUD-05, BUD-17 | VIEW-04, BUD-05 each category has its bar… | What is not counted yet is said |
 | BUD-04, BUD-05 | BUD-04, BUD-05 he adjusts a sub-category from now on… · BUD-04 he adds an estimate where there was none | The original plan and the reason stay in sight; something that is not an amount is not saved |
 | BUD-16 (paid all at once) | BUD-16 what is paid all at once stops saying… | Turning it off is not an adjustment |
+| BUD-18 (another income) | BUD-18 another income is added to the month without closing it… · BUD-18 he corrects another income and takes it out… | "Cobré" asks what it was; what he adds is left to share out |
+| BUD-07, BUD-08 (once started) | BUD-07, BUD-08 once started, he corrects the day… | The expenses move with the day; undoing gives them back to the previous month |
 | BUD-05 (without connection) | BUD-05 without connection it shows the last month it knew | |
 | The name of a month | The name and the length of a month (`test/month.test.ts`) | It is the one where most of its days are |

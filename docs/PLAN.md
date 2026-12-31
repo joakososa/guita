@@ -41,7 +41,7 @@ Goal, not a promise: deliveries 1 and 2 by 2027-01-04, the first payday of the y
 | 13 | Screens: "Cobré", building the month, and Mes with the budget | In review | 7b, 11, 12b |
 | 13a | Mes: inside a category, its expenses, adjusting it | In review | 13 |
 | 13c | Mes: where he spends the most, deviations, past months | In review | 13a |
-| 13d | Mes: other incomes, and correcting or undoing the month | To do | 13c |
+| 13d | Mes: other incomes, and correcting or undoing the month | In review | 13c |
 | 13b | Días with his months (VIEW-08), the bar when loading (BUD-06). **Delivery 2 in use** | To do | 13d |
 | 14 | Specs and contracts of delivery 3 | To do | 10 |
 | 15 | Card rules: the month each payment falls in, installments, dollars | To do | 11, 14 |

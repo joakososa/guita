@@ -92,6 +92,7 @@ test("BUD-02, BUD-10, BUD-19 the next month comes with suggestions and with what
   await goToMonth(page);
   // When he is paid again
   await page.getByRole("button", { name: /^Cobré/ }).click();
+  await page.getByRole("button", { name: /^Mi sueldo/ }).click();
   await expect(page.getByLabel("¿Cuánto cobraste?")).toHaveValue("1.000.000");
   await page.getByRole("button", { name: "Armar el mes" }).click();
   // Then each one shows what it was and what it suggests
@@ -113,6 +114,7 @@ test("BUD-07, BUD-08 while he builds it he can correct the day, and leave it", a
   await open(page);
   await goToMonth(page);
   await page.getByRole("button", { name: /^Cobré/ }).click();
+  await page.getByRole("button", { name: /^Mi sueldo/ }).click();
   await page.getByRole("button", { name: "Armar el mes" }).click();
   await expect(page.getByLabel("Súper", { exact: true })).toHaveValue("5.000");
   // When he says that he was paid three days ago
@@ -329,4 +331,75 @@ test("VIEW-07 he sees a past month, and correcting one of its expenses changes i
   await expect(page.locator(".hero .big")).toHaveText("$0");
   await page.getByRole("button", { name: "Cerrar" }).click();
   await expect(group(page, "Súper")).toContainText("$0 de $300.000");
+});
+
+test("BUD-18 another income is added to the month without closing it, and he shares it out", async ({ page, request }) => {
+  // Given a month with nothing left to share out
+  await givenMonth(request, 9, [[ids.market, 800_000]], { savingsCents: pesos(200_000) });
+  await open(page);
+  await goToMonth(page);
+  await expect(page.locator(".hero")).toContainText("$0 sin repartir");
+  // When he is paid $500.000 of bonus
+  await page.getByRole("button", { name: "Cobré" }).click();
+  await page.getByRole("button", { name: /^Otro ingreso/ }).click();
+  await page.getByLabel("¿Cuánto?").fill("500.000");
+  await page.getByLabel("¿Qué fue?").fill("Aguinaldo");
+  await page.getByRole("button", { name: "Guardar" }).click();
+  // Then it is the same month, with more to share out
+  await expect(page.locator(".hero")).toContainText("$1.500.000 cobré");
+  await expect(page.locator(".hero")).toContainText("$500.000 sin repartir");
+  await expect(page.locator("#incomes > li", { hasText: "Aguinaldo" })).toContainText("$500.000");
+  // And he puts $300.000 in savings
+  await page.locator("#incomes").getByRole("button", { name: /Ahorro/ }).click();
+  await page.getByLabel("Ahorro", { exact: true }).fill("500.000");
+  await page.getByRole("button", { name: "Guardar" }).click();
+  await expect(page.locator(".hero")).toContainText("$500.000 al ahorro");
+  await expect(page.locator(".hero")).toContainText("$200.000 sin repartir");
+});
+
+test("BUD-18 he corrects another income and takes it out, and can undo that", async ({ page, request }) => {
+  // Given a month with a bonus
+  const { id } = await givenMonth(request, 9);
+  await ok(request.post(`/api/budgets/${id}/incomes`, { data: { cents: pesos(500_000), date: ago(2), detail: "Aguinaldo" } }));
+  await open(page);
+  await goToMonth(page);
+  // When he corrects it
+  await page.locator("#incomes").getByRole("button", { name: /Aguinaldo/ }).click();
+  await expect(page.getByLabel("¿Cuánto?")).toHaveValue("500.000");
+  await page.getByLabel("¿Cuánto?").fill("450.000");
+  await page.getByRole("button", { name: "Guardar" }).click();
+  await expect(page.locator(".hero")).toContainText("$1.450.000 cobré");
+  // And takes it out
+  await page.locator("#incomes").getByRole("button", { name: /Aguinaldo/ }).click();
+  await page.getByRole("button", { name: "Sacar este ingreso" }).click();
+  await expect(page.locator(".hero")).toContainText("$1.000.000 cobré");
+  // Then he can bring it back
+  await page.getByRole("button", { name: "Deshacer" }).click();
+  await expect(page.locator(".hero")).toContainText("$1.450.000 cobré");
+});
+
+test("BUD-07, BUD-08 once started, he corrects the day he was paid, and undoes a Cobré by mistake", async ({ page, request }) => {
+  // Given two months, and an expense of four days ago that is still in the first one
+  await givenMonth(request, 40, [[ids.market, 100_000]]);
+  await givenMonth(request, 2, [[ids.market, 200_000]]);
+  await spend(request, ids.market, 15_000, 4);
+  await open(page);
+  await goToMonth(page);
+  await expect(group(page, "Súper")).toContainText("$0 de $200.000");
+  // When he says that he was paid five days ago
+  await page.locator("#incomes").getByRole("button", { name: /Sueldo/ }).click();
+  await page.getByLabel("¿Qué día?").fill(ago(5));
+  await page.getByRole("button", { name: "Guardar" }).click();
+  // Then that expense moves to this month
+  await expect(group(page, "Súper")).toContainText("$15.000 de $200.000");
+  // And a day before the previous month is refused, saying why
+  await page.locator("#incomes").getByRole("button", { name: /Sueldo/ }).click();
+  await page.getByLabel("¿Qué día?").fill(ago(50));
+  await page.getByRole("button", { name: "Guardar" }).click();
+  await expect(page.locator("#sheet [data-error]")).toContainText("Tiene que ser después del");
+  // And if it was a mistake, he undoes it and the previous month goes on with everything
+  await page.getByRole("button", { name: "Deshacer este Cobré" }).click();
+  await expect(group(page, "Súper")).toContainText("$15.000 de $100.000");
+  await page.getByRole("button", { name: "Deshacer", exact: true }).click();
+  await expect(group(page, "Súper")).toContainText("$15.000 de $200.000");
 });

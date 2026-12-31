@@ -372,6 +372,51 @@ describe("PHR-09 the category", () => {
   });
 });
 
+describe("PHR-09, CAT-07, CAT-09 sub-categories and key words", () => {
+  const inside = (id: string, name: string, parentId: string, ...keywords: string[]) => ({ ...category(id, name), parentId, keywords });
+  const categories = [
+    category("outings", "Salidas"),
+    inside("friends", "Amigos", "outings"),
+    inside("dates", "Citas", "outings", "Pepi", "Luna Park"),
+    category("groceries", "Alimentos"),
+    inside("food", "Súper", "groceries"),
+    inside("chicken", "Pollo", "groceries"),
+    inside("butcher", "Carnicería", "groceries"),
+    { ...category("gifts", "Regalos"), keywords: ["cumpleaños"] },
+    category("transport", "Transporte"),
+  ];
+  const learned = { phrases: { "regalo para pepi": "gifts" }, words: { cena: "friends" } };
+
+  it.each([
+    ["14 mil pollo con papas, amigos", "friends", "named", "Pollo con papas"],
+    ["14 mil pollo", "chicken", "named", "Pollo"],
+    ["14 mil pizza, salidas", "outings", "named", "Pizza"],
+    ["14 mil pizza, salidas, amigos", "friends", "named", "Pizza"],
+    ["14 mil pizza, amigos, salidas", "friends", "named", "Pizza"],
+    ["30 mil cena con Pepi", "dates", "keyword", "Cena con Pepi"],
+    ["30 mil cena con PEPÍ, amigos", "friends", "named", "Cena con PEPÍ"],
+    ["regalo para Pepi 20 mil", "gifts", "learned", "Regalo para Pepi"],
+    ["recital en el luna park 40 mil", "dates", "keyword", "Recital en el luna park"],
+    ["taxi a lo de Pepi 5 mil", "dates", "keyword", "Taxi a lo de Pepi"],
+    ["cena 14 mil", "friends", "learned", "Cena"],
+    ["taxi 5 mil", "transport", "common", "Taxi"],
+    ["carnicería del barrio 9 mil", "butcher", "named", "Carnicería del barrio"],
+    ["pepino 2 mil", null, null, "Pepino"],
+  ])("PHR-09 %s", (phrase, categoryId, from, detail) => {
+    // Given categories with sub-categories, two of them with key words, and what the app learned
+    // When the phrase is read
+    // Then the order is: named, whole phrase learned, key word, loose word learned, common word
+    expect(read(phrase, { categories, learned })).toMatchObject({ categoryId, categoryFrom: from, detail });
+  });
+
+  it("CAT-09 with key words of two categories, the app asks", () => {
+    // Given one key word in Citas and another one in Regalos
+    // When both come in the same phrase
+    // Then none of them decides
+    expect(read("cena de cumpleaños de Pepi 30 mil", { categories, learned })).toMatchObject({ categoryId: null, missing: ["category"] });
+  });
+});
+
 describe("PHR-10 the detail", () => {
   it.each([
     ["gasté 14 mil en pollo", "Pollo"],

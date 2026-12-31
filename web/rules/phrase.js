@@ -2,7 +2,6 @@
 // (docs/specs/phrase.md). Fixed rules, no AI. Pure: today, the categories, the cards and what was learned come as
 // arguments (ADR-0016), so the phone and the server give the same answer.
 
-import { COMMON_WORDS } from "./common-words.js";
 import { findLearned, normalize } from "./learned.js";
 
 /**
@@ -23,7 +22,7 @@ import { findLearned, normalize } from "./learned.js";
  * @property {Amount | null} amount negative when somebody gives him money back
  * @property {string} detail
  * @property {string | null} categoryId
- * @property {"named" | "learned" | "common" | null} categoryFrom
+ * @property {"named" | "learned" | null} categoryFrom
  * @property {string} date YYYY-MM-DD, never after today
  * @property {Payment} payment
  * @property {number} installments
@@ -481,14 +480,9 @@ function splitDetailAndCategory(text, tokens, { categories, learned }) {
   const known = findLearned(detail, learned, (id) => categories.some((category) => category.id === id));
   if (known) return { detail, categoryId: known, categoryFrom: "learned" };
 
-  const words = normalize(detail).split(" ");
   const byName = new Map(categories.map((category) => [normalize(category.name), category.id]));
-  for (const word of words) {
-    const id = byName.get(COMMON_WORDS.get(word) ?? "");
-    if (id) return { detail, categoryId: id, categoryFrom: "common" };
-  }
-  // Named in passing: "cena con amigos". It comes last, so that "pizza en casa" is not Casa.
-  const padded = ` ${words.join(" ")} `;
+  // Named in passing: "cena con amigos". It comes last: what he taught the app says more.
+  const padded = ` ${normalize(detail)} `;
   const mentioned = [...byName].find(([name]) => name && padded.includes(` ${name} `));
   return mentioned ? { detail, categoryId: mentioned[1], categoryFrom: "named" } : { detail, categoryId: null, categoryFrom: null };
 }

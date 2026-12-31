@@ -3,10 +3,11 @@
 
 import { nameMonth } from "../rules/month.js";
 import { readFigures } from "../rules/phrase.js";
-import { figures, money, monthName, shortDay, today } from "../lib/format.js";
+import { figures, money, monthName, today } from "../lib/format.js";
 import { html, put } from "../lib/html.js";
 import { attempt, notice, render, show, toast } from "../shell.js";
-import { categoryOf, changeBudget, openMonth, readBudget, readBudgets } from "../store.js";
+import { categoryOf, changeBudget, readBudget, readBudgets } from "../store.js";
+import { wrongDay } from "./income.js";
 import * as month from "./month.js";
 import { dot, notOnPhone } from "./pieces.js";
 
@@ -166,8 +167,8 @@ async function patch(changes) {
 
 const move = (startedOn) =>
   inOrder(async () => {
-    const previous = openMonth();
-    if (!startedOn || startedOn > today() || (previous && startedOn <= previous.startedOn)) notice(previous ? `Tiene que ser después del ${shortDay(previous.startedOn)} y hasta hoy.` : "Tiene que ser hasta hoy.");
+    const wrong = wrongDay(startedOn, budget.startedOn);
+    if (wrong) notice(wrong);
     else await patch({ startedOn });
     render({ keepScroll: true });
   });

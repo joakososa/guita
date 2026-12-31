@@ -450,6 +450,30 @@ describe("PHR-12 lending and owing, until delivery 4", () => {
   });
 });
 
+describe("PHR-13 instalments said by their amount", () => {
+  it.each([
+    ["zapatillas 3 cuotas de 20 mil tarjeta ciudad", 60_000, 3, "Zapatillas"],
+    ["zapatillas en tres cuotas de veinte mil pesos tarjeta ciudad", 60_000, 3, "Zapatillas"],
+    ["zapatillas en 6 cuotas de $15.500,50 tarjeta ciudad", 93_003, 6, "Zapatillas"],
+    ["2 zapatillas 3 cuotas de 20 tarjeta ciudad", 60_000, 3, "2 zapatillas"],
+    ["zapatillas 60 mil en 3 cuotas de 20 mil tarjeta ciudad", 60_000, 3, "Zapatillas"],
+    ["zapatillas 60 mil en 3 cuotas tarjeta ciudad", 60_000, 3, "Zapatillas"],
+  ])("PHR-13 %s", (phrase, expected, installments, detail) => {
+    // Given a purchase whose instalments may be said by their amount
+    // When it is read
+    const result = read(phrase);
+    // Then the amount is the total, and the instalment's amount is not left in the detail
+    expect(result).toMatchObject({ installments, detail, amount: { cents: expected * 100, currency: "ARS" } });
+  });
+
+  it("PHR-13 in dollars too", () => {
+    // Given instalments in dollars
+    // When they are read
+    // Then the total is in dollars
+    expect(read("curso 3 cuotas de 20 dólares tarjeta ciudad").amount).toEqual({ cents: 6_000, currency: "USD" });
+  });
+});
+
 describe("ADR-0021 how a text is compared", () => {
   it("ADR-0021 capitals, accents and punctuation do not matter, and the ñ does", () => {
     // Given the same text written in several ways

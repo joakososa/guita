@@ -23,6 +23,7 @@ invented phrases. Most of them are tables: each row is a phrase and what has to 
 | PHR-11 (while he types) | PHR-11 any half-written phrase can be read | A phrase cut at each letter, and odd texts, never fail |
 | | PHR-11 reading is immediate even with everything he could learn in ten years | 200 phrases against 90,000 learned rows in less than 2 seconds in total |
 | PHR-12 (lending and owing) | PHR-12 *(4)* · what he owes stays to complete | Lending adds to Deuda, getting it back subtracts, and "le debo" stays to complete |
+| PHR-13 (instalments said by their amount) | PHR-13 *(6)* · in dollars too | "3 cuotas de 20 mil" is $60.000; if he says the total too, it is not added twice |
 | ADR-0021 (what the app learns) | ADR-0021 capitals, accents and punctuation do not matter, and the ñ does | How two texts are compared |
 
 **By hand:** what the keyboard's microphone writes on his phone cannot be automated. It is tried with the screens

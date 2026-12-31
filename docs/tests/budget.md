@@ -1,7 +1,7 @@
 # Tests: the month and its budget (`docs/specs/budget.md`)
 
 The numbers, in `test/month.test.ts`, on the pure rules of `web/rules/month.js` (ADR-0016). What is saved, through the API,
-in `test/budgets.test.ts` (second table). What he sees on the screen comes with row 13 of the plan.
+in `test/budgets.test.ts` and `test/incomes.test.ts` (second table). What he sees on the screen comes with row 13 of the plan.
 
 | Requirement | Test | What it proves |
 | --- | --- | --- |
@@ -21,7 +21,7 @@ in `test/budgets.test.ts` (second table). What he sees on the screen comes with 
 | BUD-18 (another income) | BUD-18 another income raises what is left to share out | |
 | BUD-19 (what was left of the month) | BUD-19 what was left of a month is what came in minus what went out… | It does not depend on what he had planned |
 
-What is saved (`test/budgets.test.ts`):
+What is saved (`test/budgets.test.ts`; BUD-16, BUD-18 and BUD-19 in `test/incomes.test.ts`):
 
 | Requirement | Test | What it proves |
 | --- | --- | --- |
@@ -33,4 +33,8 @@ What is saved (`test/budgets.test.ts`):
 | BUD-08 (undoing) | BUD-08 undoing Cobré gives its expenses back… · BUD-08 only the last month can be undone… | It can be brought back with all it had |
 | BUD-13 (cards by hand), VIEW-07 | BUD-13, VIEW-07 a month that ended keeps its plan… | Correcting an old expense changes that month's numbers |
 | BUD-17 (cards do not count yet) | BUD-17 a purchase with a card and a discarded one do not count | |
-| ADR-0005, ADR-0006, ADR-0019 | The three of "Safety" · ADR-0005 the change … is refused | Old versions, the record of changes, and somebody else's month |
+| BUD-16 (paid all at once) | BUD-16 the pace of a category can be turned off and on | It is kept when something else changes |
+| BUD-18 (another income) | BUD-18 it raises what is left to share out… · BUD-01, BUD-18 the salary of the month stays apart… · BUD-03, BUD-18 with another income, a draft… | |
+| | BUD-18 it can be corrected, taken out and put back · BUD-18 sending it again… · BUD-18 a month that ended… · BUD-18 an income with … is refused | |
+| BUD-19 (what was left of the month) | BUD-19 the new month says how much was left… · BUD-19 the first month has nothing before it | It is never added by itself, and only once if he adds it |
+| ADR-0005, ADR-0006, ADR-0019 | The three of "Safety" · ADR-0005 the change … is refused | Old versions, the record of changes, and somebody else's month; also with the incomes |

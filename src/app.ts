@@ -5,6 +5,7 @@ import { addEstimate, createBudget, getBudget, listBudgets, updateBudget } from 
 import { currentDollar, type Fetch } from "./dollar";
 import { downloadEverything, expensesSheet, lastDownload } from "./downloads";
 import { createExpense, findExpenses, monthTotals, updateExpense } from "./expenses";
+import { addIncome, updateIncome } from "./incomes";
 import { forget, listLearned } from "./learned";
 import { cards, categories } from "./lists";
 import type { Result } from "./result";
@@ -112,6 +113,18 @@ export function createApp(deps: AppDeps) {
     const body = await readJson(c.req.raw);
     if (!body) return c.json({ error: "Body must be a JSON object" }, 400);
     return reply(c, await addEstimate(await session(c), c.req.param("id"), body));
+  });
+
+  app.post("/api/budgets/:id/incomes", async (c) => {
+    const body = await readJson(c.req.raw);
+    if (!body) return c.json({ error: "Body must be a JSON object" }, 400);
+    return reply(c, await addIncome(await session(c), c.req.param("id"), body));
+  });
+
+  app.patch("/api/incomes/:id", async (c) => {
+    const body = await readJson(c.req.raw);
+    if (!body) return c.json({ error: "Body must be a JSON object" }, 400);
+    return reply(c, await updateIncome(await session(c), c.req.param("id"), body));
   });
 
   app.get("/api/dollar", async (c) => c.json(await currentDollar(c.env.DB, deps.fetch ?? ((url, init) => fetch(url, init)))));

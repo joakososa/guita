@@ -1,9 +1,10 @@
 // His months and what he estimates in each one (docs/specs/budget.md, ADR-0023). The numbers come from
 // web/rules/month.js; here is what is saved and what is refused.
 
-import { leftToShare, linesOf, suggestionOf } from "../web/rules/month.js";
+import { leftOver, leftToShare, linesOf, suggestionOf } from "../web/rules/month.js";
 import { auditIfChanged } from "./core/audit";
 import { CENTS_MAX, isDay, listExpenses } from "./expenses";
+import { incomesOf, type Income } from "./incomes";
 import { categories } from "./lists";
 import { conflict, idFrom, invalid, notFound, type Result } from "./result";
 import type { Session } from "./users";
@@ -29,7 +30,15 @@ interface Saved {
 type Summary = Saved & { endsOn: string | null };
 
 type Groups = ReturnType<typeof linesOf>;
-export type Budget = Summary & { leftToShareCents: number; lines: Groups; previousLines: Groups | null };
+export type Budget = Summary & {
+  incomes: Income[];
+  leftToShareCents: number;
+  leftOverCents: number;
+  /** What was left of the previous month until this one starts, for him to add it or not (BUD-19). */
+  previousLeftOverCents: number | null;
+  lines: Groups;
+  previousLines: Groups | null;
+};
 
 interface Estimate {
   id: string;
@@ -138,11 +147,23 @@ async function withNumbers(session: Session, one: Saved): Promise<Budget> {
   const all = await listBudgets(session);
   const endsOn = all.find(({ id }) => id === one.id)?.endsOn ?? null;
   const previous = previousOf(all, one.startedOn);
-  const [lines, previousLines] = await Promise.all([
+  const [lines, incomes, previousLines, previousIncomes] = await Promise.all([
     linesFrom(session, one, endsOn),
+    incomesOf(session, one.id),
     previous ? linesFrom(session, previous, dayBefore(one.startedOn)) : null,
+    previous ? incomesOf(session, previous.id) : [],
   ]);
-  return { ...one, endsOn, leftToShareCents: leftToShare({ ...one, incomes: [] }, lines), lines, previousLines };
+  const money = { ...one, incomes };
+  return {
+    ...one,
+    endsOn,
+    incomes,
+    leftToShareCents: leftToShare(money, lines),
+    leftOverCents: leftOver(money, lines),
+    previousLeftOverCents: previous && previousLines ? leftOver({ ...previous, incomes: previousIncomes }, previousLines) : null,
+    lines,
+    previousLines,
+  };
 }
 
 const dayBefore = (day: string) => new Date(Date.parse(`${day}T00:00:00Z`) - 24 * 60 * 60 * 1000).toISOString().slice(0, 10);

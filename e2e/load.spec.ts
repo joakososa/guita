@@ -50,7 +50,7 @@ test("LOAD-02 he corrects a datum, and editing the phrase keeps it except the am
 
 test("LOAD-04, LOAD-05 what is missing something is saved to complete, and leaves the list when completed", async ({ page }) => {
   // Given a phrase without amount or category
-  const what = unique("Farmacia rara");
+  const what = unique("").trim(); // a word the app cannot know
   await load(page, what);
   await expect(toComplete(page, what)).toContainText("falta el monto y la categoría");
   await sent(toComplete(page, what));

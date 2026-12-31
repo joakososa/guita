@@ -1,20 +1,21 @@
 // Mes: how the month he started is going (docs/specs/views.md), and where the next one begins (BUD-01).
 
 import { readFigures } from "../rules/phrase.js";
-import { daysLeft, groupPaceOf, nameMonth } from "../rules/month.js";
+import { daysLeft, nameMonth } from "../rules/month.js";
 import { figures, money, monthName, today } from "../lib/format.js";
 import { html } from "../lib/html.js";
 import { attempt, openSheet, show } from "../shell.js";
 import { categoryOf, changeBudget, data, draftMonth, openMonth, readBudgets } from "../store.js";
 import * as build from "./build.js";
-import { bar, figure, named, orNothing } from "./pieces.js";
+import * as category from "./category.js";
+import { figure, lineRow, named, orNothing } from "./pieces.js";
 
 export const key = "month";
 export const title = () => "Mes";
 
 export const load = readBudgets;
 
-const nameOf = ({ startedOn }) => monthName(nameMonth(startedOn));
+export const nameOf = ({ startedOn }) => monthName(nameMonth(startedOn));
 
 export function view() {
   const { budget } = data;
@@ -56,28 +57,26 @@ function summary({ startedOn, salaryCents, incomes, savingsCents, cardsCents, le
 // ---------- the budget (VIEW-04) ----------
 
 function plan({ startedOn, lines }) {
-  const used = lines.filter(({ spent, adjusted }) => spent || adjusted);
+  const isUsed = ({ spent, adjusted }) => spent || adjusted;
+  const unused = lines.filter((line) => !isUsed(line) && categoryOf(line.categoryId)?.role !== "card_charges");
   return html`<h2>Presupuesto</h2>
     <p class="meta key"><i></i>donde deberías ir hoy</p>
-    <ul class="list" id="plan">${orNothing(used.map((group) => planRow(group, startedOn)), "Todavía no estimaste ni gastaste nada.")}</ul>
-    <p class="meta">Lo que pagaste con tarjeta no cuenta todavía: entra por lo que pagás de tarjetas en el mes.</p>`;
+    <ul class="list" id="plan">${orNothing(lines.filter(isUsed).map((group) => planRow(group, startedOn)), "Todavía no estimaste ni gastaste nada.")}</ul>
+    <p class="meta">Lo que pagaste con tarjeta no cuenta todavía: entra por lo que pagás de tarjetas en el mes.</p>
+    ${unused.length > 0 && html`<h2 class="sec">Sin usar este mes</h2>
+      <ul class="list" id="unused">${unused.map(({ categoryId }) => html`<li><button class="item" data-act="category" data-id="${categoryId}">${named(categoryOf(categoryId))}<span class="meta" aria-hidden="true">›</span></button></li>`)}</ul>`}`;
 }
 
-function planRow(group, startedOn) {
-  const { categoryId, spent, adjusted, available } = group;
-  const category = categoryOf(categoryId);
-  const { expected, fast } = groupPaceOf(group, { startedOn, today: today(), categories: data.categories });
-  const left = available === null ? html`<span class="meta">sin estimado</span>` : available < 0 ? html`<span class="pill bad num">te pasaste ${money(-available)}</span>` : html`<span class="num">quedan <b>${money(available)}</b></span>`;
-  return html`<li class="planned">
-    <div class="between"><b>${category ? named(category) : "Sin categoría"}</b>${left}</div>
-    ${bar({ color: category?.color, spent, plan: adjusted, at: expected })}
-    <div class="between meta"><span class="num">${adjusted === null ? money(spent) : `${money(spent)} de ${money(adjusted)}`}</span>${fast && available >= 0 && html`<b class="pill warn">vas rápido</b>`}</div>
-  </li>`;
-}
+const planRow = (group, startedOn) => {
+  const one = categoryOf(group.categoryId);
+  return lineRow(group, { name: one ? named(one) : "Sin categoría", color: one?.color, startedOn, act: "category" });
+};
+
 
 // ---------- the next month ----------
 
 export const actions = {
+  category: ({ dataset }) => category.open(dataset.id || null),
   goOn: () => build.open(draftMonth().id),
   /** The salary of the last month is already there (BUD-01), and the day is today (BUD-07). */
   paid: () =>

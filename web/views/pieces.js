@@ -1,9 +1,10 @@
 // What several screens draw the same way.
 
 import { missingOf } from "../rules/expense.js";
-import { money } from "../lib/format.js";
+import { groupPaceOf } from "../rules/month.js";
+import { money, today } from "../lib/format.js";
 import { html } from "../lib/html.js";
-import { cardOf, categoryOf } from "../store.js";
+import { cardOf, categoryOf, data } from "../store.js";
 
 export const PAYMENTS = { account: "Mercado Pago", cash: "Efectivo", card: "Con tarjeta" };
 
@@ -24,9 +25,25 @@ export function bar({ color, spent, plan, at = null }) {
   const max = Math.max(spent, plan ?? 0, at ?? 0, 1);
   const part = (cents) => `${(Math.max(0, cents) / max) * 100}%`;
   const inside = plan === null ? spent : Math.min(spent, plan);
-  return html`<div class="bar" style="--c:${color ?? "#8a8d91"}" aria-hidden="true"><i class="${inside === max && "full"}" style="width:${part(inside)}"></i>${
+  return html`<span class="bar" style="--c:${color ?? "#8a8d91"}" aria-hidden="true"><i class="${inside === max && "full"}" style="width:${part(inside)}"></i>${
     spent > inside && html`<i class="over" style="left:${part(inside)};width:${part(spent - inside)}"></i>`
-  }${at !== null && html`<u style="left:${part(at)}"></u>`}</div>`;
+  }${at !== null && html`<u style="left:${part(at)}"></u>`}</span>`;
+}
+/**
+ * A category or a sub-category in the budget: how much is left, its bar, and whether he is going fast (VIEW-04, BUD-05).
+ * Touching it does `act`.
+ */
+export function lineRow(line, { name, color, startedOn, act }) {
+  const { categoryId, spent, original, adjusted, available, reason } = line;
+  const { expected, fast } = groupPaceOf({ inside: [], ...line }, { startedOn, today: today(), categories: data.categories });
+  const left = available === null ? html`<span class="meta">sin estimado</span>` : available < 0 ? html`<span class="pill bad num">te pasaste ${money(-available)}</span>` : html`<span class="num">quedan <b>${money(available)}</b></span>`;
+  return html`<li><button class="planned" data-act="${act}" data-id="${categoryId}">
+    <span class="between"><b>${name}</b>${left}</span>
+    ${bar({ color, spent, plan: adjusted, at: expected })}
+    <span class="between meta"><span class="num">${adjusted === null ? money(spent) : `${money(spent)} de ${money(adjusted)}`}${original !== null && original !== adjusted && `, plan original ${money(original)}`}</span>${
+      fast && available >= 0 && html`<b class="pill warn">vas rápido</b>`
+    }</span>${reason && html`<span class="meta">${reason}</span>`}
+  </button></li>`;
 }
 export const figure = (cents, label) => html`<div><b class="num">${money(cents)}</b> ${label}</div>`;
 export const paidWith = ({ method, cardId }) => (method === "card" && cardOf(cardId)?.name) || PAYMENTS[method];

@@ -33,6 +33,15 @@ export const monthName = (month) => MONTHS[Number(month.slice(5, 7)) - 1] ?? "";
 /** "10/1". @param {string} day */
 export const shortDay = (day) => `${Number(day.slice(8))}/${Number(day.slice(5, 7))}`;
 
+/** The calendar months from one day to another, both included. @param {string} from @param {string} to */
+export function monthsBetween(from, to) {
+  const months = [];
+  for (const day = new Date(`${from.slice(0, 7)}-01T00:00:00Z`); day.toISOString().slice(0, 7) <= to.slice(0, 7); day.setUTCMonth(day.getUTCMonth() + 1)) {
+    months.push(day.toISOString().slice(0, 7));
+  }
+  return months;
+}
+
 /** That month and the ones before it, from newest to oldest. @param {string} month YYYY-MM @param {number} count */
 export function monthsUntil(month, count) {
   const last = Number(month.slice(0, 4)) * 12 + Number(month.slice(5, 7)) - 1;

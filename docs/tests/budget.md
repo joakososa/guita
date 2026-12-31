@@ -48,5 +48,7 @@ On the screen (`e2e/month.spec.ts`, each test with somebody new, so that nobody 
 | BUD-03 (it does not start below zero) | BUD-03 below zero it says how much to cut… | It says so while he writes, he can leave and come back, and with exactly zero it starts |
 | BUD-07, BUD-08 | BUD-07, BUD-08 while he builds it he can correct the day, and leave it | Leaving it can be undone too |
 | BUD-05, BUD-17 | VIEW-04, BUD-05 each category has its bar… | What is not counted yet is said |
+| BUD-04, BUD-05 | BUD-04, BUD-05 he adjusts a sub-category from now on… · BUD-04 he adds an estimate where there was none | The original plan and the reason stay in sight; something that is not an amount is not saved |
+| BUD-16 (paid all at once) | BUD-16 what is paid all at once stops saying… | Turning it off is not an adjustment |
 | BUD-05 (without connection) | BUD-05 without connection it shows the last month it knew | |
 | The name of a month | The name and the length of a month (`test/month.test.ts`) | It is the one where most of its days are |

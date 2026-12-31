@@ -187,7 +187,6 @@ test("VIEW-04, BUD-05, BUD-17 a category shows its sub-categories and its expens
   await expect(page.locator("#view")).toContainText("Con tarjeta, no cuenta todavía");
   // And when he corrects an expense, he comes back to its category with the new numbers
   await page.getByRole("button", { name: /Cena/ }).click();
-  await page.locator("#phrase").waitFor();
   await page.locator(".fact", { hasText: "Categoría" }).click();
   await page.locator("#sheet").getByRole("button", { name: /Amigos/ }).click();
   await page.getByRole("button", { name: "Guardar" }).click();

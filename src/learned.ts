@@ -1,7 +1,69 @@
 // What the app learns from each expense: one row per detail and per word (ADR-0021).
 
 import { normalize, wordsOf } from "../web/rules/learned.js";
+import { auditIfChanged } from "./core/audit";
+import { invalid, notFound, type Result } from "./result";
 import type { Session } from "./users";
+
+export interface Learned {
+  id: string;
+  kind: "phrase" | "word";
+  text: string;
+  categoryId: string;
+  ambiguous: boolean;
+  forgotten: boolean;
+  updatedAt: string;
+}
+
+interface Row {
+  id: string;
+  kind: Learned["kind"];
+  text: string;
+  category_id: string;
+  ambiguous: number;
+  updated_at: string;
+  forgotten_at: string | null;
+}
+
+const fromRow = (row: Row): Learned => ({
+  id: row.id,
+  kind: row.kind,
+  text: row.text,
+  categoryId: row.category_id,
+  ambiguous: row.ambiguous === 1,
+  forgotten: row.forgotten_at !== null,
+  updatedAt: row.updated_at,
+});
+
+/** Everything in use or, with `since`, what changed from that moment on, the forgotten ones too. */
+export async function listLearned({ db, userId }: Session, since?: string): Promise<Result<Learned[]>> {
+  const from = since === undefined ? null : new Date(since);
+  if (from && Number.isNaN(from.getTime())) return invalid("since must be a date and time");
+  const { results } = await db
+    .prepare(`SELECT * FROM learned WHERE user_id = ? AND ${from ? "updated_at >= ?" : "forgotten_at IS NULL"} ORDER BY text, kind`)
+    .bind(userId, ...(from ? [from.toISOString()] : []))
+    .all<Row>();
+  return { ok: true, value: results.map(fromRow) };
+}
+
+/** Stops using it (LRN-04). The next expense with that text teaches it again. */
+export async function forget({ db, userId, actor }: Session, id: string, input: Record<string, unknown>): Promise<Result<Learned>> {
+  if (input.forgotten !== true) return invalid("forgotten must be true");
+  const find = db.prepare("SELECT * FROM learned WHERE id = ? AND user_id = ?").bind(id, userId);
+  const row = await find.first<Row>();
+  if (!row) return notFound;
+  const before = fromRow(row);
+  if (before.forgotten) return { ok: true, value: before };
+  const now = new Date().toISOString();
+  const after = { ...before, ambiguous: false, forgotten: true, updatedAt: now };
+  await db.batch([
+    db
+      .prepare("UPDATE learned SET forgotten_at = ?, ambiguous = 0, updated_at = ? WHERE id = ? AND user_id = ? AND forgotten_at IS NULL")
+      .bind(now, now, id, userId),
+    auditIfChanged(db, { userId, changedAt: now, actor, operation: "delete", entity: "learned", entityId: id, before, after }),
+  ]);
+  return { ok: true, value: after };
+}
 
 /**
  * The statements that learn the category of an expense, to run in the same batch that saves it. They do nothing if the

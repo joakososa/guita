@@ -984,7 +984,7 @@ components:
         discardedAt: { type: [string, "null"], format: date-time }
     BudgetLine:
       type: object
-      required: [categoryId, undetailed, original, adjusted, ongoing, reason, spent, available]
+      required: [categoryId, undetailed, original, adjusted, ongoing, reason, spent, committed, fixed, available]
       additionalProperties: false
       properties:
         categoryId: { type: [string, "null"], format: uuid, description: Null for what has no category yet }
@@ -993,12 +993,14 @@ components:
         adjusted: { type: [integer, "null"], description: The plan as it is now (BUD-05) }
         ongoing: { type: [integer, "null"], description: "The last one from now on, for the next month (BUD-04)" }
         reason: { type: [string, "null"], description: Of the last adjustment }
-        spent: { type: integer, description: Without cards (BUD-17); below zero if he was given back more }
+        spent: { type: integer, description: What went out; below zero if he was given back more }
+        committed: { type: integer, description: Of the cards and the recurring expenses, what he has not paid yet (BUD-22) }
+        fixed: { type: integer, description: The part of spent he paid like that, which his pace does not look at (BUD-22) }
         available: { type: [integer, "null"], description: Null without an estimate }
     BudgetGroup:
       description: A category, with the sum of what it has inside (BUD-11).
       type: object
-      required: [categoryId, undetailed, original, adjusted, ongoing, reason, spent, available, inside]
+      required: [categoryId, undetailed, original, adjusted, ongoing, reason, spent, committed, fixed, available, inside]
       additionalProperties: false
       properties:
         categoryId: { type: [string, "null"], format: uuid, description: Null for what has no category yet }
@@ -1007,7 +1009,9 @@ components:
         adjusted: { type: [integer, "null"], description: The plan as it is now (BUD-05) }
         ongoing: { type: [integer, "null"], description: "The last one from now on, for the next month (BUD-04)" }
         reason: { type: [string, "null"], description: Of the last adjustment }
-        spent: { type: integer, description: Without cards (BUD-17); below zero if he was given back more }
+        spent: { type: integer, description: What went out; below zero if he was given back more }
+        committed: { type: integer, description: Of the cards and the recurring expenses, what he has not paid yet (BUD-22) }
+        fixed: { type: integer, description: The part of spent he paid like that, which his pace does not look at (BUD-22) }
         available: { type: [integer, "null"], description: Null without an estimate }
         inside:
           type: array

@@ -25,7 +25,9 @@ const MARGIN = 1.1;
  * @property {number | null} adjusted the plan as it is now
  * @property {number | null} ongoing the last one "from now on", for the next month
  * @property {string | null} reason of the last adjustment
- * @property {number} spent
+ * @property {number} spent what went out, with the cards and the recurring expenses he already paid
+ * @property {number} committed of the cards and the recurring expenses, what he has not paid yet (BUD-22)
+ * @property {number} fixed the part of `spent` that was paid like that: it says nothing about his pace
  * @property {number | null} available
  *
  * @typedef {Line & { inside: Line[] }} Group
@@ -33,7 +35,7 @@ const MARGIN = 1.1;
  * @typedef {object} Money what comes in and what is set apart
  * @property {number} salaryCents
  * @property {{ cents: number }[]} incomes the others of that month (BUD-18)
- * @property {number} cardsCents
+ * @property {number | null} cardsCents an amount apart, until the app calculates them; null if they are inside the estimates (BUD-20)
  * @property {number} savingsCents
  */
 
@@ -80,12 +82,23 @@ export function periodsUntil(today, months, count) {
 
 /**
  * What he planned, spent and has left in each category and sub-category (BUD-05, BUD-11, BUD-12).
- * @param {{ categories: Category[], estimates: Estimate[], expenses: Expense[] }} month
+ * @param {object} month
+ * @param {Category[]} month.categories
+ * @param {Estimate[]} month.estimates
+ * @param {Expense[]} month.expenses
+ * @param {{ categoryId: string | null, pesosCents: number, paid: boolean }[]} [month.payments] what it counts of the cards
+ *   and the recurring expenses (BUD-20)
  * @returns {Group[]} in the order of the categories
  */
-export function linesOf({ categories, estimates, expenses }) {
+export function linesOf({ categories, estimates, expenses, payments = [] }) {
+  const [fixed, committed] = [true, false].map((which) => {
+    /** @type {Map<string | null, number>} */
+    const cents = new Map();
+    for (const { categoryId, pesosCents, paid } of payments) if (paid === which) cents.set(categoryId, (cents.get(categoryId) ?? 0) + pesosCents);
+    return cents;
+  });
   /** @type {Map<string | null, number>} */
-  const spent = new Map();
+  const spent = new Map(fixed);
   for (const { categoryId, pesosCents, payment } of expenses) {
     if (payment.method === "card") continue; // it counts when it is paid (BUD-17)
     spent.set(categoryId, (spent.get(categoryId) ?? 0) + (pesosCents ?? 0));
@@ -96,6 +109,7 @@ export function linesOf({ categories, estimates, expenses }) {
     const own = estimates.filter((one) => one.categoryId === categoryId);
     const adjusted = own.at(-1)?.cents ?? null;
     const gone = spent.get(categoryId) ?? 0;
+    const toPay = committed?.get(categoryId) ?? 0;
     return {
       categoryId,
       undetailed,
@@ -104,10 +118,12 @@ export function linesOf({ categories, estimates, expenses }) {
       ongoing: own.findLast(({ ongoing }) => ongoing)?.cents ?? null,
       reason: own.at(-1)?.reason ?? null,
       spent: gone,
-      available: adjusted === null ? null : adjusted - gone,
+      committed: toPay,
+      fixed: fixed?.get(categoryId) ?? 0,
+      available: adjusted === null ? null : adjusted - gone - toPay,
     };
   };
-  const used = (/** @type {string} */ id) => spent.has(id) || estimates.some(({ categoryId }) => categoryId === id);
+  const used = (/** @type {string} */ id) => spent.has(id) || committed?.has(id) || estimates.some(({ categoryId }) => categoryId === id);
 
   const seen = categories.filter(({ id, archivedAt }) => !archivedAt || used(id) || categories.some((one) => one.parentId === id && used(one.id)));
 
@@ -117,13 +133,13 @@ export function linesOf({ categories, estimates, expenses }) {
     const all = inside.map(({ id }) => lineOf(id));
     if (used(category.id)) all.push(own);
     const adjusted = sum(all, "adjusted");
-    const gone = all.reduce((total, one) => total + one.spent, 0);
+    const [gone, toPay, already] = [total(all, "spent"), total(all, "committed"), total(all, "fixed")];
     return {
       ...{ categoryId: category.id, undetailed: false, original: sum(all, "original"), adjusted, ongoing: null, reason: null },
-      ...{ spent: gone, available: adjusted === null ? null : adjusted - gone, inside: all },
+      ...{ spent: gone, committed: toPay, fixed: already, available: adjusted === null ? null : adjusted - gone - toPay, inside: all },
     };
   });
-  return spent.has(null) ? [...groups, { ...lineOf(null), inside: [] }] : groups;
+  return spent.has(null) || committed?.has(null) ? [...groups, { ...lineOf(null), inside: [] }] : groups;
 }
 
 /**
@@ -133,7 +149,7 @@ export function linesOf({ categories, estimates, expenses }) {
 export function plusExpenses(groups, expenses, categories) {
   const extra = linesOf({ categories, estimates: [], expenses });
   /** @template {Line} T @param {T} line @param {number} cents @returns {T} */
-  const plus = (line, cents) => ({ ...line, spent: line.spent + cents, available: line.adjusted === null ? null : line.adjusted - line.spent - cents });
+  const plus = (line, cents) => ({ ...line, spent: line.spent + cents, available: line.available === null ? null : line.available - cents });
   /** @template {Line} T @param {T[]} lines @param {T[]} more @param {(line: T, one: T) => T} [and] @returns {T[]} */
   const merge = (lines, more, and = (line) => line) => [
     ...lines.map((line) => {
@@ -151,12 +167,20 @@ function sum(lines, of) {
   return known.length ? known.reduce((total, cents) => total + cents, 0) : null;
 }
 
+/** @param {Line[]} lines @param {"spent" | "committed" | "fixed"} of */
+const total = (lines, of) => lines.reduce((all, one) => all + (one[of] ?? 0), 0);
+
 /** The ones that have their own estimate: sub-categories, and categories without them. @param {Group[]} groups @returns {Line[]} */
 const single = (groups) => groups.flatMap((group) => (group.inside.length ? group.inside : [group]));
 
-/** What to put in the next month, from this line of the previous one (BUD-04, BUD-10). @param {Line} previous */
-export function suggestionOf({ ongoing, spent, adjusted }) {
-  return ongoing ?? (spent > 0 ? spent : adjusted);
+/**
+ * What to put in the next month, from this line of the previous one (BUD-04, BUD-10), or what is already committed if it is
+ * more (BUD-21).
+ * @param {Pick<Line, "ongoing" | "spent" | "adjusted">} previous @param {number} [committed] in the next month
+ */
+export function suggestionOf({ ongoing, spent, adjusted }, committed = 0) {
+  const usual = ongoing ?? (spent > 0 ? spent : adjusted);
+  return committed > (usual ?? 0) ? committed : usual;
 }
 
 /** @param {Money} money */
@@ -164,12 +188,12 @@ const comesIn = ({ salaryCents, incomes }) => incomes.reduce((total, { cents }) 
 
 /** What he has not given a use yet; below zero, the month cannot start (BUD-03). @param {Money} money @param {Group[]} groups */
 export function leftToShare(money, groups) {
-  return comesIn(money) - money.cardsCents - money.savingsCents - groups.reduce((total, { adjusted }) => total + (adjusted ?? 0), 0);
+  return comesIn(money) - (money.cardsCents ?? 0) - money.savingsCents - groups.reduce((total, { adjusted }) => total + (adjusted ?? 0), 0);
 }
 
 /** The money that was left when the month ended (BUD-19). @param {Money} money @param {Group[]} groups */
 export function leftOver(money, groups) {
-  return comesIn(money) - money.cardsCents - money.savingsCents - groups.reduce((total, { spent }) => total + spent, 0);
+  return comesIn(money) - (money.cardsCents ?? 0) - money.savingsCents - groups.reduce((total, { spent }) => total + spent, 0);
 }
 
 /**
@@ -188,7 +212,8 @@ export function paceOf({ cents, spent, startedOn, today, paced = true }) {
 
 /**
  * The pace of a category: the one of what it has inside (VIEW-04). What is paid all at once counts as what was spent, so
- * that it moves the line and never makes it look fast nor slow (BUD-16).
+ * that it moves the line and never makes it look fast nor slow (BUD-16). The same with what goes on a card or repeats: only
+ * the rest of the estimate is compared with what he spends day by day (BUD-22).
  * @param {Group} group @param {{ startedOn: string, today: string, categories: Category[] }} month
  */
 export function groupPaceOf(group, { startedOn, today, categories }) {
@@ -198,9 +223,12 @@ export function groupPaceOf(group, { startedOn, today, categories }) {
   let paced = 0;
   let isPaced = false;
   for (const line of single([group])) {
-    const pace = paceOf({ cents: line.adjusted, spent: line.spent, startedOn, today, paced: !unpaced.has(line.categoryId ?? "") });
-    if (unpaced.has(line.categoryId ?? "")) still += line.spent;
-    else paced += line.spent;
+    const isStill = unpaced.has(line.categoryId ?? "");
+    const { spent, committed = 0, fixed = 0 } = line;
+    const rest = line.adjusted === null ? null : Math.max(0, line.adjusted - committed - fixed);
+    const pace = paceOf({ cents: rest, spent: spent - fixed, startedOn, today, paced: !isStill });
+    still += isStill ? spent + committed : fixed + committed;
+    if (!isStill) paced += spent - fixed;
     if (pace.expected !== null) isPaced = true;
     expected += pace.expected ?? 0;
   }

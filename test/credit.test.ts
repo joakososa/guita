@@ -1,7 +1,7 @@
 // When each payment is due and in which month it counts (docs/specs/credit.md). Given-When-Then. All invented.
 
 import { describe, expect, it } from "vitest";
-import { countsOn, installmentsOf, paymentsOf, statementOf } from "../web/rules/credit.js";
+import { comingMonths, countedIn, countsOn, installmentsOf, paymentsOf, statementOf, warningsOf } from "../web/rules/credit.js";
 
 const pesos = (amount: number) => amount * 100;
 
@@ -207,5 +207,118 @@ describe("The day a payment counts", () => {
     // Given his month and the next one. When it has no day. Then it falls inside the one with its name
     const day = countsOn(paid(null, null), [{ startedOn }]);
     expect(day >= startedOn && day <= "2027-02-16").toBe(true);
+  });
+});
+
+describe("What each month counts", () => {
+  const months = [{ startedOn: "2027-01-04" }, { startedOn: "2027-02-04" }];
+  const headphones = buy("auriculares", "2027-01-10", 90_000, 3);
+  const rent = repeats("alquiler", 300_000);
+  const mark = (more: object) => ({ cardId: null, recurringId: null, month: "2027-01", currency: "ARS" as const, paidOn: "2027-02-05", cents: null, ...more });
+  const counted = (payments: ReturnType<typeof all>) =>
+    countedIn(payments, { from: "2027-02-04", to: "2027-03-03", months, chargesId: "cargos" }).map(({ categoryId, pesosCents, paid }) => [categoryId, pesosCents / 100, paid]);
+
+  it("CRED-01, BUD-22 what is due in the month, each line in its category, and whether he paid it", () => {
+    // Given the example of the spec with a rent, January paid and the taxes copied. When he pays the statement
+    const payments = all({
+      expenses: [headphones],
+      recurring: [MUSIC, rent],
+      charges: [{ cardId: "azul", month: "2027-01", cents: pesos(1_200) }],
+      marks: [mark({ cardId: "azul" }), mark({ cardId: "azul", currency: "USD", paidOn: "2027-01-28" }), mark({ recurringId: "alquiler", paidOn: "2027-01-10" })],
+    });
+    // Then February has the statement, already paid, and what is still to pay
+    expect(counted(payments)).toEqual([
+      ["ropa", 30_000, true],
+      ["cargos", 1_200, true],
+      ["casa", 300_000, false],
+      ["casa", 15_000, false],
+    ]);
+  });
+
+  it("CRED-19 what was left unpaid in January is in February too", () => {
+    expect(counted(all({ recurring: [rent] }))).toEqual([["casa", 300_000, false], ["casa", 300_000, false]]);
+  });
+
+  it("whatever he pays and when, each payment is in one month and only one", () => {
+    // Given many invented payments, some of them paid at any time
+    const expenses = Array.from({ length: 40 }, (_, n) => buy(`uno-${n}`, `2027-01-${String(1 + (n % 28)).padStart(2, "0")}`, 1_000 + n, 1 + (n % 5)));
+    const some = all({ expenses, recurring: [MUSIC, rent] });
+    const payments = all({
+      expenses,
+      recurring: [MUSIC, rent],
+      marks: some.filter((_, n) => n % 3 === 0).map(({ cardId, recurringId, month, currency }, n) => ({ cardId, recurringId, month, currency, paidOn: `2027-0${1 + (n % 5)}-04`, cents: null })),
+    });
+    // When all the months are added up. Then nothing is lost nor counted twice
+    const spans = [["2027-01-01", "2027-01-03"], ["2027-01-04", "2027-02-03"], ["2027-02-04", "2027-03-03"], ["2027-03-04", "2027-12-31"]] as const;
+    const total = spans.flatMap(([from, to]) => countedIn(payments, { from, to, months, chargesId: null })).reduce((sum, { pesosCents }) => sum + pesosCents, 0);
+    expect(total).toBe(payments.reduce((sum, { pesosCents }) => sum + pesosCents, 0));
+  });
+});
+
+describe("The next months", () => {
+  it("CRED-05 how much is due in each one, with what is on a card and what is not", () => {
+    // Given that he was paid on January 4, the example of the spec and a rent
+    const payments = all({ expenses: [buy("auriculares", "2027-01-10", 90_000, 3), buy("campera", "2027-01-27", 60_000)], recurring: [MUSIC, repeats("alquiler", 300_000)], until: "2027-06" });
+    // When he looks ahead on January 30. Then each month goes from the 4th to the 3rd
+    const next = comingMonths(payments, { startedOn: "2027-01-04", months: [{ startedOn: "2027-01-04" }], today: "2027-01-30", count: 4 });
+    expect(next.map(({ startsOn, name, pesosCents }) => [startsOn, name, pesosCents / 100])).toEqual([
+      ["2027-02-04", "2027-02", 345_000],
+      ["2027-03-04", "2027-03", 405_000],
+      ["2027-04-04", "2027-04", 345_000],
+      ["2027-05-04", "2027-05", 315_000],
+    ]);
+  });
+
+  it("CRED-05 if he should have been paid already, the next month starts tomorrow", () => {
+    // Given a payday on January 31 and today March 2, without another "Cobré"
+    const next = comingMonths([], { startedOn: "2027-01-31", months: [{ startedOn: "2027-01-31" }], today: "2027-03-02", count: 3 });
+    // Then what was left behind is not a month to come, and a shorter month does not move the following ones
+    expect(next.map(({ startsOn }) => startsOn)).toEqual(["2027-03-03", "2027-03-31", "2027-04-30"]);
+  });
+});
+
+describe("His rules", () => {
+  const RULES = { largeCents: pesos(80_000) as number | null, limitCents: pesos(70_000) as number | null, dollars: true, subscriptions: true };
+  const warned = (purchase: ReturnType<typeof buy>, more: object = {}) =>
+    warningsOf(purchase, { rules: RULES, payments: all({ expenses: [buy("auriculares", "2027-01-10", 90_000, 3)] }), dates: AZUL.dates, ...more });
+
+  it("CRED-07, CRED-18 the fridge of the spec goes over his limit in three months", () => {
+    // Given a limit of $70.000 and the headphones. When he loads a fridge in 12 of $50.000. Then it says where and how much
+    expect(warned(buy("heladera", "2027-01-12", 600_000, 12))).toEqual([
+      { rule: "limit", months: ["2027-02", "2027-03", "2027-04"].map((month) => ({ month, pesosCents: pesos(80_000) })) },
+    ]);
+  });
+
+  it("CRED-18 a purchase in one payment does not count for the limit, before nor after", () => {
+    const payments = all({ expenses: [buy("campera", "2027-01-10", 60_000)] });
+    expect(warned(buy("tele", "2027-01-12", 500_000))).toEqual([]);
+    expect(warned(buy("mesa", "2027-01-12", 120_000, 2), { payments })).toEqual([]);
+  });
+
+  it("CRED-07 a small one warns, unless it is in dollars or a subscription and he allows them", () => {
+    // Given that large is from $80.000 on
+    const small = buy("remera", "2027-01-12", 20_000);
+    const game = inDollars("juego", "2027-01-12", 10, 1500);
+    expect(warned(small)).toEqual([{ rule: "large", pesosCents: pesos(80_000) }]);
+    expect(warned(buy("campera", "2027-01-12", 80_000))).toEqual([]);
+    expect([warned(game), warned({ ...small, repeats: true } as typeof small)]).toEqual([[], []]);
+    // When he stops allowing them. Then they warn as well
+    const strict = { ...RULES, dollars: false, subscriptions: false };
+    expect([warned(game, { rules: strict }), warned({ ...small, repeats: true } as typeof small, { rules: strict })].map((all) => all.length)).toEqual([1, 1]);
+  });
+
+  it("CRED-18 an empty rule does not warn, and what is not on a card neither", () => {
+    const rules = { ...RULES, largeCents: null, limitCents: null };
+    expect(warned(buy("heladera", "2027-01-12", 1_000, 12), { rules })).toEqual([]);
+    expect(warned({ ...buy("feria", "2027-01-12", 1_000), payment: { method: "cash" as "card", cardId: "", installments: 1 } })).toEqual([]);
+  });
+
+  it("CRED-07 when he edits a purchase, it is not added to itself", () => {
+    const fridge = buy("heladera", "2027-01-12", 600_000, 12);
+    expect(warned(fridge, { payments: all({ expenses: [fridge] }) })).toEqual([]);
+  });
+
+  it("CRED-11 without the dates of the card, only the limit cannot be known", () => {
+    expect(warned(buy("remera", "2027-01-12", 20_000, 2), { dates: [] })).toEqual([{ rule: "large", pesosCents: pesos(80_000) }]);
   });
 });

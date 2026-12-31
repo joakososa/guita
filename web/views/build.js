@@ -1,4 +1,4 @@
-// Armar el mes: he shares out what he was paid before starting (BUD-02, BUD-03, BUD-07, BUD-10 to BUD-14, BUD-19). Each
+// Armar el mes: he shares out what he was paid before starting (BUD-02, BUD-03, BUD-07, BUD-10 to BUD-12, BUD-14, BUD-19 to BUD-21). Each
 // amount is saved when he leaves its field, so he can go away and come back.
 
 import { nameMonth } from "../rules/month.js";
@@ -41,7 +41,7 @@ export const title = () => (budget ? `Armar ${name()}` : "Armar el mes");
 
 // ---------- what there is ----------
 
-const AMOUNTS = { salary: "salaryCents", cards: "cardsCents", savings: "savingsCents" };
+const AMOUNTS = { salary: "salaryCents", savings: "savingsCents" };
 /** The lines he can estimate: sub-categories, categories without them, and what goes straight to one that has them. */
 const single = () => budget.lines.filter(({ categoryId }) => categoryId).flatMap((group) => (group.inside.length ? group.inside : [group]));
 const centsOf = (field) => written.get(field) ?? (field in AMOUNTS ? budget[AMOUNTS[field]] : (single().find(({ categoryId }) => categoryId === field)?.adjusted ?? null));
@@ -49,7 +49,7 @@ const centsOf = (field) => written.get(field) ?? (field in AMOUNTS ? budget[AMOU
 function sums() {
   const planned = single().reduce((sum, { categoryId }) => sum + (centsOf(categoryId) ?? 0), 0);
   const cameIn = budget.incomes.reduce((sum, { cents }) => sum + cents, centsOf("salary"));
-  return { planned, left: cameIn - centsOf("cards") - centsOf("savings") - planned };
+  return { planned, left: cameIn - centsOf("savings") - planned };
 }
 
 // ---------- the screen ----------
@@ -65,12 +65,12 @@ export function view() {
     </div>
     ${leftOver()}
     <ul class="list">
-      <li class="item"><span><b>Tarjetas</b><span class="meta">El total de los resúmenes que pagás este mes.</span></span>${amount("cards", "Tarjetas")}</li>
       <li class="item"><span><b>Ahorro</b><span class="meta">Lo que apartás. No es un gasto.</span></span>${amount("savings", "Ahorro")}</li>
     </ul>
     <h2 class="sec">Gastos</h2>
-    <p class="meta">${budget.previousLines ? "Te sugiero lo que gastaste el mes anterior o, si no gastaste, lo que habías estimado." : "Es tu primer mes, así que todavía no hay nada para sugerirte."}</p>
-    <ul class="list" id="lines">${budget.lines.filter(({ categoryId }) => categoryId && categoryOf(categoryId)?.role !== "card_charges").map(group)}</ul>
+    <p class="meta">${budget.previousLines ? "Te sugiero lo que gastaste el mes anterior o, si no gastaste, lo que habías estimado. Si ya tenés que pagar más que eso, te sugiero lo que tenés que pagar." : "Es tu primer mes, así que solo te sugiero lo que ya tenés que pagar."}</p>
+    ${budget.cardsDueCents > 0 && html`<p class="note" id="cards">De tarjetas pagás <b class="num">${money(budget.cardsDueCents)}</b> este mes. Ya está adentro de estos montos.</p>`}
+    <ul class="list" id="lines">${budget.lines.filter(({ categoryId, committed, fixed }) => categoryId && (committed || fixed || categoryOf(categoryId)?.role !== "card_charges")).map(group)}</ul>
     <button class="btn link discard" data-act="discard">Descartar este mes</button>
     <div class="foot"><div id="foot">${foot()}</div>
       <div class="row"><button class="btn" data-act="leave">Volver</button><button class="btn primary grow" data-act="begin" ${sums().left < 0 && "disabled"}>Empezar ${name()}</button></div>
@@ -102,13 +102,14 @@ function row(line, content, label) {
   const before = budget.previousLines
     ?.flatMap((one) => (one.inside.length ? one.inside : [one]))
     .find((one) => one.categoryId === line.categoryId);
-  return html`<div class="item"><span>${content}${before && (before.adjusted !== null || before.spent !== 0) && html`<span class="meta num">${before.adjusted !== null && html`estimaste ${money(before.adjusted)}<br />`}gastaste ${money(before.spent)}</span>`}</span>${amount(line.categoryId, label)}</div>`;
+  const due = line.committed + line.fixed;
+  return html`<div class="item"><span>${content}${due > 0 && html`<span class="meta num">a pagar ${money(due)}</span>`}${before && (before.adjusted !== null || before.spent !== 0) && html`<span class="meta num">${before.adjusted !== null && html`estimaste ${money(before.adjusted)}<br />`}gastaste ${money(before.spent)}</span>`}</span>${amount(line.categoryId, label)}</div>`;
 }
 
 function foot() {
   const { planned, left } = sums();
   return html`<div class="between"><b>${left < 0 ? "Te faltan recortar" : "Queda por repartir"}</b> <b class="left num ${left < 0 && "pill bad"}">${money(Math.abs(left))}</b></div>
-    <p class="meta">Ya descontados ${money(planned)} de gastos, ${money(centsOf("cards"))} de tarjetas y ${money(centsOf("savings"))} de ahorro.</p>`;
+    <p class="meta">Ya descontados ${money(planned)} de gastos y ${money(centsOf("savings"))} de ahorro.</p>`;
 }
 
 /** Only the numbers that depend on what he is writing, so that the field he is in stays as it is. */

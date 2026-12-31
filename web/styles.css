@@ -205,6 +205,7 @@ dialog h2 { margin-bottom: 12px; font-size: 1.44rem; }
 .bar i { position: absolute; top: 0; bottom: 0; background: var(--c); }
 .bar i:first-child { border-radius: 5px 0 0 5px; }
 .bar i.full { border-radius: 5px; }
+.bar .due { background: repeating-linear-gradient(135deg, var(--c) 0 4px, color-mix(in srgb, var(--c) 45%, var(--bg)) 4px 8px); }
 .bar .over { background: var(--over); box-shadow: -2px 0 0 var(--bg); border-radius: 0 5px 5px 0; }
 .bar u { position: absolute; top: -5px; bottom: -5px; width: 3px; margin-left: -1px; border-radius: 2px; background: var(--text); box-shadow: 0 0 0 2px var(--bg); }
 label.check, #sheet label.check { display: flex; margin: 0 0 14px; align-items: flex-start; gap: 12px; }

@@ -8,7 +8,7 @@ import { categoryOf, data, draftMonth, expensesBetween, openBudget, openMonth, r
 import * as build from "./build.js";
 import * as category from "./category.js";
 import * as income from "./income.js";
-import { bar, figure, lineRow, named, notOnPhone, orNothing } from "./pieces.js";
+import { bar, figure, lineRow, named, notOnPhone, orNothing, toPay } from "./pieces.js";
 
 export const key = "month";
 export const title = () => "Mes";
@@ -69,22 +69,24 @@ export function view() {
     ${!chosen && !draft && next}`;
 }
 
-function summary({ startedOn, endsOn, salaryCents, incomes, savingsCents, cardsCents, leftToShareCents, leftOverCents, lines }) {
+function summary({ startedOn, endsOn, salaryCents, incomes, savingsCents, cardsDueCents, leftToShareCents, leftOverCents, lines }) {
   const spent = lines.reduce((sum, line) => sum + line.spent, 0);
+  const committed = lines.reduce((sum, line) => sum + line.committed, 0);
+  const used = spent + committed;
   const planned = lines.reduce((sum, line) => sum + (line.adjusted ?? 0), 0);
   const left = endsOn ? 0 : daysLeft(startedOn, today());
   const cameIn = incomes.reduce((sum, { cents }) => sum + cents, salaryCents);
-  const rest = spent > planned ? `Te pasaste por ${money(spent - planned)}` : endsOn ? "" : `Quedan ${money(planned - spent)}${left > 1 && spent < planned ? ` para ${left} días` : ""}`;
+  const rest = used > planned ? `Te pasaste por ${money(used - planned)}` : endsOn ? "" : `Quedan ${money(planned - used)}${left > 1 && used < planned ? ` para ${left} días` : ""}`;
   return html`<div class="hero">
     <div class="big">${money(spent)}</div>
-    <span class="meta">usados de ${money(planned)}. ${rest && `${rest}.`}</span>
+    <span class="meta">usados de ${money(planned)}${toPay(committed)}. ${rest && `${rest}.`}</span>
     <div class="strip" aria-hidden="true">${lines
       .filter((line) => line.spent > 0)
       .map((line) => html`<i style="--c:${colorOf(line)};width:${(line.spent / Math.max(planned, spent)) * 100}%"></i>`)}</div>
     <div class="figures">
       ${figure(cameIn, "cobré")}
       ${figure(savingsCents, "al ahorro")}
-      ${figure(cardsCents, "en tarjetas")}
+      ${figure(cardsDueCents, "en tarjetas")}
       ${!endsOn ? figure(leftToShareCents, "sin repartir") : leftOverCents < 0 ? figure(-leftOverCents, "faltaron") : figure(leftOverCents, "sobraron")}
     </div>
   </div>`;
@@ -100,12 +102,12 @@ const nameOfLine = ({ categoryId, undetailed }) => {
 
 function plan(budget) {
   const { startedOn, endsOn, lines } = budget;
-  const isUsed = ({ spent, adjusted }) => spent || adjusted;
+  const isUsed = ({ spent, committed, adjusted }) => spent || committed || adjusted;
   const unused = lines.filter((line) => !isUsed(line) && categoryOf(line.categoryId)?.role !== "card_charges");
   const rowOf = (line) => lineRow(line, { name: nameOfLine(line), color: colorOf(line), startedOn: !endsOn && startedOn, act: "category" });
   return html`${!endsOn && html`<p class="meta key"><i></i>donde deberías ir hoy</p>`}
     <ul class="list" id="plan">${orNothing(lines.filter(isUsed).map(rowOf), "No estimaste ni gastaste nada.")}</ul>
-    <p class="meta">Lo que pagaste con tarjeta no cuenta todavía: entra por lo que pagás de tarjetas en el mes.</p>
+    <p class="meta">Lo que comprás con tarjeta cuenta en el mes en que lo pagás. Lo rayado es lo que todavía no pagaste.</p>
     ${!endsOn && unused.length > 0 && html`<h2 class="sec">Sin usar este mes</h2>
       <ul class="list" id="unused">${unused.map((line) => html`<li><button class="item" data-act="category" data-id="${line.categoryId}">${nameOfLine(line)}<span class="meta" aria-hidden="true">›</span></button></li>`)}</ul>`}
     ${income.incomes(budget)}`;

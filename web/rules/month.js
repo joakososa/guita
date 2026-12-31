@@ -35,7 +35,6 @@ const MARGIN = 1.1;
  * @typedef {object} Money what comes in and what is set apart
  * @property {number} salaryCents
  * @property {{ cents: number }[]} incomes the others of that month (BUD-18)
- * @property {number | null} cardsCents an amount apart, until the app calculates them; null if they are inside the estimates (BUD-20)
  * @property {number} savingsCents
  */
 
@@ -188,12 +187,12 @@ const comesIn = ({ salaryCents, incomes }) => incomes.reduce((total, { cents }) 
 
 /** What he has not given a use yet; below zero, the month cannot start (BUD-03). @param {Money} money @param {Group[]} groups */
 export function leftToShare(money, groups) {
-  return comesIn(money) - (money.cardsCents ?? 0) - money.savingsCents - groups.reduce((total, { adjusted }) => total + (adjusted ?? 0), 0);
+  return comesIn(money) - money.savingsCents - groups.reduce((total, { adjusted }) => total + (adjusted ?? 0), 0);
 }
 
 /** The money that was left when the month ended (BUD-19). @param {Money} money @param {Group[]} groups */
 export function leftOver(money, groups) {
-  return comesIn(money) - (money.cardsCents ?? 0) - money.savingsCents - groups.reduce((total, { spent }) => total + spent, 0);
+  return comesIn(money) - money.savingsCents - groups.reduce((total, { spent }) => total + spent, 0);
 }
 
 /**

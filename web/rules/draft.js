@@ -29,7 +29,7 @@ import { readPhrase } from "./phrase.js";
  * @property {number} [installments]
  * @property {Rate} [rate]
  *
- * @typedef {"named" | "learned" | "keyword" | "common" | null} CategoryFrom
+ * @typedef {"named" | "learned" | "keyword" | null} CategoryFrom
  * @typedef {{ text: string, changes: Changes, expense: Data | null }} Draft
  * @typedef {import("./phrase.js").Context & { dollar: Rate | null }} Context
  */

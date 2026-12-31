@@ -34,10 +34,11 @@ Goal, not a promise: deliveries 1 and 2 by 2027-01-04, the first payday of the y
 | 8c | Rules: key words in the phrase (PHR-09), totals per category (CAT-08), his list as text (CAT-10) | Done | 8b |
 | 8d | The same, on the screens | Done | 8c |
 | 9 | Workers Builds and secrets, by Joaquin (README, Setup 4 to 6); the app on his phone. **Delivery 1 in use** | In progress: deployed 2026-12-31, the check on his phone is left | 2, 6, 8d |
-| 10 | Specs and contracts of delivery 2 | Specs approved 2026-12-31, in review; the contracts go with the code of 12, as in delivery 1 | 3 |
+| 10 | Specs and contracts of delivery 2 | Done (#17, 2026-12-31); the contracts go with the code of 12, as in delivery 1 | 3 |
 | 11 | Month rules: spent, left, suggested, where the spending should be by today | In review | 10 |
-| 12 | Database and API: months, estimates, adjustments | To do | 5b, 10 |
-| 13 | Screens: Mes, building the month, the bar when loading. **Delivery 2 in use** | To do | 7b, 11, 12 |
+| 12 | Database and API: months, estimates, adjustments | In review | 5b, 11 |
+| 12b | The same: other incomes and what was left over (BUD-18, BUD-19), pace off (BUD-16), days of his month (VIEW-08) | To do | 12 |
+| 13 | Screens: Mes, building the month, the bar when loading. **Delivery 2 in use** | To do | 7b, 11, 12b |
 | 14 | Specs and contracts of delivery 3 | To do | 10 |
 | 15 | Card rules: the month each payment falls in, installments, dollars | To do | 11, 14 |
 | 16 | Database and API: cards, recurring expenses, payments, statements | To do | 12, 14 |

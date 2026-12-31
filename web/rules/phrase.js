@@ -2,10 +2,10 @@
 // (docs/specs/phrase.md). Fixed rules, no AI. Pure: today, the categories, the cards and what was learned come as
 // arguments (ADR-0016), so the phone and the server give the same answer.
 
-import { findLearned, normalize } from "./learned.js";
+import { findPhrase, findWords, normalize } from "./learned.js";
 
 /**
- * @typedef {{ id: string, name: string, role?: "debt" | "card_charges" }} Category
+ * @typedef {{ id: string, name: string, role?: "debt" | "card_charges", parentId?: string | null, keywords?: string[] }} Category
  * @typedef {{ id: string, name: string }} Card
  * @typedef {{ method: "account" } | { method: "cash" } | { method: "card", cardId: string | null }} Payment
  * @typedef {{ cents: number, currency: "ARS" | "USD" }} Amount
@@ -22,7 +22,7 @@ import { findLearned, normalize } from "./learned.js";
  * @property {Amount | null} amount negative when somebody gives him money back
  * @property {string} detail
  * @property {string | null} categoryId
- * @property {"named" | "learned" | null} categoryFrom
+ * @property {"named" | "learned" | "keyword" | null} categoryFrom
  * @property {string} date YYYY-MM-DD, never after today
  * @property {Payment} payment
  * @property {number} installments
@@ -472,19 +472,29 @@ function takeDebt(tokens) {
  */
 function splitDetailAndCategory(text, tokens, { categories, learned }) {
   let segments = segmentsLeft(tokens);
-  const named = takeNamedCategory(segments, categories);
+  const named = takeNamed(segments, categories);
   segments = named?.segments ?? segments;
   const detail = capitalize(segments.map((segment) => written(text, segment)).join(", "));
   if (named) return { detail, categoryId: named.id, categoryFrom: "named" };
 
-  const known = findLearned(detail, learned, (id) => categories.some((category) => category.id === id));
+  const isActive = (/** @type {string} */ id) => categories.some((category) => category.id === id);
+  const phrase = findPhrase(detail, learned, isActive);
+  if (phrase) return { detail, categoryId: phrase, categoryFrom: "learned" };
+
+  const padded = ` ${normalize(detail)} `;
+  const says = (/** @type {string} */ text) => text !== "" && padded.includes(` ${text} `);
+
+  // His key words (CAT-09). With the ones of two categories, the app asks.
+  const withKeyword = categories.filter(({ keywords }) => keywords?.some((word) => says(normalize(word))));
+  if (withKeyword.length > 1) return { detail, categoryId: null, categoryFrom: null };
+  if (withKeyword[0]) return { detail, categoryId: withKeyword[0].id, categoryFrom: "keyword" };
+
+  const known = findWords(detail, learned, isActive);
   if (known) return { detail, categoryId: known, categoryFrom: "learned" };
 
-  const byName = new Map(categories.map((category) => [normalize(category.name), category.id]));
   // Named in passing: "cena con amigos". It comes last: what he taught the app says more.
-  const padded = ` ${normalize(detail)} `;
-  const mentioned = [...byName].find(([name]) => name && padded.includes(` ${name} `));
-  return mentioned ? { detail, categoryId: mentioned[1], categoryFrom: "named" } : { detail, categoryId: null, categoryFrom: null };
+  const mentioned = categories.find(({ name }) => says(normalize(name)));
+  return mentioned ? { detail, categoryId: mentioned.id, categoryFrom: "named" } : { detail, categoryId: null, categoryFrom: null };
 }
 
 /** What nothing used, cut at the commas and without the words that were left hanging. @param {Token[]} tokens @returns {Token[][]} */
@@ -517,6 +527,19 @@ const written = (text, segment) =>
     const previous = segment[i - 1];
     return result + (previous && previous.end !== token.start ? " " : "") + text.slice(token.start, token.end);
   }, "");
+
+/**
+ * The category he names or, if he also names one inside it, that one: "pizza, salidas, amigos" (CAT-07).
+ * @param {Token[][]} segments @param {Category[]} categories
+ */
+function takeNamed(segments, categories) {
+  const named = takeNamedCategory(segments, categories);
+  const category = categories.find(({ id }) => id === named?.id);
+  if (!named || !category) return null;
+  const family = categories.filter(({ id, parentId }) => (category.parentId ? id === category.parentId : parentId === category.id));
+  const other = takeNamedCategory(named.segments, family);
+  return other ? { id: category.parentId ? category.id : other.id, segments: other.segments } : named;
+}
 
 /**
  * A category he names: "categoría casa", between commas, or at one end of the phrase.

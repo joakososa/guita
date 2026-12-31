@@ -23,4 +23,7 @@ proposed list, in `test/more.test.ts`.
 | CAT-07 (sub-categories) | CAT-07 one goes inside a category, with its colour… · repeating the creation of one does not repeat it · there is only one level · a category can go inside another one, and come out (`test/subcategories.test.ts`) | Neither inside a sub-category, an archived one, Deuda, somebody else's nor itself |
 | | CAT-07 archiving a category archives its sub-categories, and bringing it back brings back those | The ones archived before stay archived |
 | | CAT-05 a sub-category cannot have the name of any other one | |
+| | CAT-07 each category comes with its sub-categories, and none is lost (`test/categories.test.ts`) | The order of every screen |
+| CAT-08 (totals) | CAT-08 a category adds up its own expenses and those of its sub-categories (`test/categories.test.ts`) | Joaquin's example: $44.000 in Salidas |
 | CAT-09 (his key words) | CAT-09 he writes them as he likes, and changes them · one that another category has is refused, and it says which · refuses key words that are … *(5)* (`test/subcategories.test.ts`) | "Pepi" and "PEPÍ" are the same word |
+| CAT-10 (his list as text) | CAT-10 one category per line, with its sub-categories after the colon · with … it says what is wrong *(4)* (`test/categories.test.ts`) | A repeated name, one too long, no category or nothing: nothing is created |

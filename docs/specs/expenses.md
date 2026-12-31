@@ -2,7 +2,7 @@
 
 - Status: Approved by Joaquin (2026-12-28), delivery 1
 - Decisions: ADR-0005 (Optimistic concurrency with an integer `version`), ADR-0006 (Soft delete and audit log),
-  ADR-0019 (Every row has an owner)
+  ADR-0019 (A table of users, and every row has an owner)
 - Tests: recorded in `docs/tests/expenses.md` (with the code)
 
 What he can do with an expense already saved.

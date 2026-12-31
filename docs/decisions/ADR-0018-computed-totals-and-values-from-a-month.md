@@ -16,4 +16,6 @@ one row per instalment, or overwriting a value, makes a correction leave old num
 ## Consequences
 - Correcting a purchase fixes all its months at once.
 - The volume of one person is small: computing a month reads a few hundred rows.
-- It is used from deliveries 2 and 3; it is decided now so that delivery 1 already keeps card and instalments (LOAD-08).
+- Delivery 1 calculates nothing of this yet, but it already keeps the card and the number of instalments of each purchase
+  (LOAD-08, a card purchase keeps which card and how many instalments). So when the cards arrive in delivery 3, the
+  purchases loaded before fall in their months by themselves, with nothing to load again.

@@ -1,7 +1,7 @@
 # Spec: Downloading the data (`DWN`)
 
 - Status: Approved by Joaquin (2026-12-28), delivery 1
-- Decisions: ADR-0006 (Soft delete and audit log), ADR-0019 (Every row has an owner)
+- Decisions: ADR-0006 (Soft delete and audit log), ADR-0019 (A table of users, and every row has an owner)
 - Tests: recorded in `docs/tests/download.md` (with the code)
 
 Until the automatic backup exists (stage 6B of the migrations plan), this file is the copy that does not depend on

@@ -35,7 +35,7 @@ replace it.
 
 ## Data
 From row 5 of the plan. Amounts are integer cents with their currency (ADR-0017); totals and instalments are computed, not
-stored (ADR-0018); every row has an owner, set by the server (ADR-0019). The dollar rate comes from ComparaDólar through the
+stored (ADR-0018); there is a table of users, and every other row belongs to one of them (ADR-0019). The dollar rate comes from ComparaDólar through the
 Worker, with the last one as fallback (ADR-0020). What the app learns is one row per different phrase and word (ADR-0021).
 
 ## Build, test and deploy

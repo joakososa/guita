@@ -24,6 +24,6 @@ One file per decision: `ADR-NNNN-<title>.md`. Status starts as **Proposed**; Joa
 | [0016](ADR-0016-money-rules-in-one-shared-module.md) | Accepted (2026-12-27) | The money rules are pure functions in plain JavaScript, the same files for the phone and the server; the server has the last word |
 | [0017](ADR-0017-amounts-in-cents-with-currency.md) | Accepted (2026-12-27) | Amounts are integer cents with their currency; dollars keep the rate, their value in pesos and the real pesos paid |
 | [0018](ADR-0018-computed-totals-and-values-from-a-month.md) | Accepted (2026-12-27) | Totals and instalments are computed, not stored; values that change hold from a month on |
-| [0019](ADR-0019-every-row-has-an-owner.md) | Accepted (2026-12-27) | Every table has an owner from the first migration, set by the server |
+| [0019](ADR-0019-users-table-and-owner-of-every-row.md) | Accepted (2026-12-30) | A `users` table with id and email; every other table has a `user_id` from the first migration, set by the server |
 | [0020](ADR-0020-dollar-rate-with-last-known-fallback.md) | Accepted (2026-12-27) | The server asks ComparaDólar for the rate; if it fails, the last one with its date, or by hand |
-| [0021](ADR-0021-learned-phrases-and-words.md) | Proposed | What is learned is one row per different phrase and word, never combinations; limits so it does not grow without control |
+| [0021](ADR-0021-learned-phrases-and-words.md) | Accepted (2026-12-30) | What is learned is one row per different phrase and word, never combinations; limits so it does not grow without control |

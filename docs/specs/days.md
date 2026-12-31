@@ -4,8 +4,7 @@
 - Decisions: ADR-0016 (Money rules in one module shared by the phone and the server)
 - Tests: recorded in `docs/tests/days.md` (with the code)
 
-He pays almost everything with Mercado Pago, so its history is his source of truth. Here he compares at a glance whether
-anything is missing.
+Here he compares at a glance, against the history of Mercado Pago, whether any expense is missing.
 
 | Id | Requirement |
 | --- | --- |

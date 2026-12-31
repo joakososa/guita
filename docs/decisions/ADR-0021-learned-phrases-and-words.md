@@ -1,6 +1,6 @@
 # ADR-0021: What the app learns: one row per phrase and per word
 
-- Status: Proposed
+- Status: Accepted (2026-12-30)
 - Date: 2026-12-28
 
 ## Context
@@ -13,7 +13,7 @@ words: 2.2 MB (1 MB compressed), and finding the category of a phrase takes abou
 of D1 allows 5 GB. Real use repeats most words, so it will be far below.
 
 ## Decision
-- One table, `learned`: owner, kind (`phrase` or `word`), text, category, whether the word is ambiguous, and when it was
+- One table, `learned`: user, kind (`phrase` or `word`), text, category, whether the word is ambiguous, and when it was
   learned. **One row per different text**, with a unique index: loading the same again updates the row, it does not add one.
 - The text is stored normalised: lower case, without accents or punctuation.
 - **What says nothing alone is not learned as a word:** linking words ("con", "de", "para"), numbers and words of one or

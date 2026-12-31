@@ -1,7 +1,7 @@
 # Spec: Categories (`CAT`)
 
 - Status: Approved by Joaquin (2026-12-28), delivery 1
-- Decisions: ADR-0019 (Every row has an owner)
+- Decisions: ADR-0019 (A table of users, and every row has an owner)
 - Tests: recorded in `docs/tests/categories.md` (with the code)
 
 One list for everything he spends, whatever he pays with.

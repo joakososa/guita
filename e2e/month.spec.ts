@@ -152,6 +152,7 @@ test("VIEW-04, BUD-05 each category has its bar, how much is left and where it s
 test("BUD-05 without connection it shows the last month it knew", async ({ page, request, context }) => {
   // Given a month that was on the phone
   await givenMonth(request, 5, [[ids.market, 300_000]]);
+  await spend(request, ids.market, 12_000, 4, { detail: "Verduras" });
   await open(page);
   await goToMonth(page);
   await expect(group(page, "Súper")).toBeVisible();
@@ -160,5 +161,103 @@ test("BUD-05 without connection it shows the last month it knew", async ({ page,
   await page.getByRole("button", { name: "Cargar", exact: true }).click();
   await goToMonth(page);
   // Then it is still there
-  await expect(group(page, "Súper")).toContainText("$0 de $300.000");
+  await expect(group(page, "Súper")).toContainText("$12.000 de $300.000");
+  // And so are its expenses, also the ones of the previous calendar month
+  await group(page, "Súper").getByRole("button").click();
+  await expect(page.locator("#expenses")).toContainText("Verduras");
+});
+
+test("VIEW-04, BUD-05, BUD-17 a category shows its sub-categories and its expenses, and he can correct one", async ({ page, request }) => {
+  // Given expenses in two sub-categories, one of them with a card, and one from before the month
+  await givenMonth(request, 9, [[ids.dates, 60_000], [ids.friends, 40_000]]);
+  await spend(request, ids.dates, 21_000, 3, { detail: "Cena" });
+  await spend(request, ids.friends, 90_000, 2, { detail: "Entradas", payment: { method: "card" } });
+  await spend(request, ids.dates, 7_000, 12, { detail: "Cine" });
+  await open(page);
+  await goToMonth(page);
+  // When he touches the category
+  await group(page, "Salidas").getByRole("button").click();
+  // Then he sees what is inside, and only what he spent in this month
+  await expect(page.locator("#title")).toHaveText("Salidas");
+  await expect(page.locator("#inside > li", { hasText: "Citas" })).toContainText("$21.000 de $60.000");
+  await expect(page.locator("#inside > li", { hasText: "Amigos" })).toContainText("$0 de $40.000");
+  await expect(page.locator("#expenses > li")).toHaveCount(1);
+  await expect(page.locator("#expenses")).toContainText("Cena");
+  await expect(page.locator("#with-card")).toContainText("Entradas");
+  await expect(page.locator("#view")).toContainText("Con tarjeta, no cuenta todavía");
+  // And when he corrects an expense, he comes back to its category with the new numbers
+  await page.getByRole("button", { name: /Cena/ }).click();
+  await page.locator("#phrase").waitFor();
+  await page.locator(".fact", { hasText: "Categoría" }).click();
+  await page.locator("#sheet").getByRole("button", { name: /Amigos/ }).click();
+  await page.getByRole("button", { name: "Guardar" }).click();
+  await expect(page.locator("#title")).toHaveText("Salidas");
+  await expect(page.locator("#inside > li", { hasText: "Amigos" })).toContainText("$21.000 de $40.000");
+  await expect(page.locator("#inside > li", { hasText: "Citas" })).toContainText("$0 de $60.000");
+});
+
+test("BUD-04, BUD-05 he adjusts a sub-category from now on, with its reason, and the original plan stays", async ({ page, request }) => {
+  // Given Citas with $60.000
+  const { id } = await givenMonth(request, 9, [[ids.dates, 60_000], [ids.friends, 40_000]]);
+  await open(page);
+  await goToMonth(page);
+  await group(page, "Salidas").getByRole("button").click();
+  // When he raises it to $90.000 from now on
+  await page.locator("#inside").getByRole("button", { name: /Citas/ }).click();
+  await expect(page.getByLabel("¿Cuánto planeás gastar este mes?")).toHaveValue("60.000");
+  await page.getByLabel("¿Cuánto planeás gastar este mes?").fill("90.000");
+  await page.getByLabel("Motivo").fill("Un aniversario");
+  await page.getByLabel(/De acá en adelante/).check();
+  await page.getByRole("button", { name: "Guardar" }).click();
+  // Then both plans are there, in the sub-category and in its category
+  const dates = page.locator("#inside > li", { hasText: "Citas" });
+  for (const text of ["$0 de $90.000", "plan original $60.000", "Un aniversario"]) await expect(dates).toContainText(text);
+  await expect(page.locator(".hero")).toContainText("$130.000");
+  await expect(page.locator(".hero")).toContainText("$100.000 plan original");
+  // And it is what the next month suggests
+  const budget = await (await request.get(`/api/budgets/${id}`)).json();
+  const outings = budget.lines.find((line: { categoryId: string }) => line.categoryId === ids.outings);
+  expect(outings.inside.find((line: { categoryId: string }) => line.categoryId === ids.dates).ongoing).toBe(pesos(90_000));
+});
+
+test("BUD-04 he adds an estimate where there was none", async ({ page, request }) => {
+  // Given a month without anything in Súper
+  await givenMonth(request, 9, [[ids.dates, 60_000]]);
+  await open(page);
+  await goToMonth(page);
+  await expect(group(page, "Súper")).toHaveCount(0);
+  // When he looks for it among the ones he did not use
+  await page.locator("#unused").getByRole("button", { name: /Súper/ }).click();
+  await page.getByRole("button", { name: "Agregar estimado" }).click();
+  // Then something that is not an amount is not saved
+  await page.getByLabel("¿Cuánto planeás gastar este mes?").fill("mucho");
+  await page.getByRole("button", { name: "Guardar" }).click();
+  await expect(page.locator("#sheet [data-error]")).toBeVisible();
+  // And with an amount it is in his budget
+  await page.getByLabel("¿Cuánto planeás gastar este mes?").fill("50.000");
+  await page.getByRole("button", { name: "Guardar" }).click();
+  await expect(page.locator(".hero")).toContainText("$50.000");
+  await goToMonth(page);
+  await expect(group(page, "Súper")).toContainText("$0 de $50.000");
+});
+
+test("BUD-16 what is paid all at once stops saying that he is going fast", async ({ page, request }) => {
+  // Given Súper going fast
+  await givenMonth(request, 2, [[ids.market, 100_000]]);
+  await spend(request, ids.market, 90_000, 1);
+  await open(page);
+  await goToMonth(page);
+  await expect(group(page, "Súper")).toContainText("vas rápido");
+  await group(page, "Súper").getByRole("button").click();
+  await expect(page.locator("#view")).toContainText("Para hoy deberías ir por");
+  // When he says that it is paid all at once
+  await page.getByRole("button", { name: "Ajustar" }).click();
+  await page.getByLabel(/Se paga de una vez/).check();
+  await page.getByRole("button", { name: "Guardar" }).click();
+  // Then neither the warning nor the mark are there, and it is not an adjustment
+  await expect(page.locator("#view")).not.toContainText("Para hoy deberías ir por");
+  await goToMonth(page);
+  await expect(group(page, "Súper")).toContainText("$90.000 de $100.000");
+  await expect(group(page, "Súper")).not.toContainText("vas rápido");
+  await expect(group(page, "Súper").locator(".bar u")).toHaveCount(0);
 });

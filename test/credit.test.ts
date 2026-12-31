@@ -14,7 +14,8 @@ const buy = (id: string, spentOn: string, amount: number, installments = 1, more
   date: spentOn,
   amount: { cents: pesos(amount), currency: "ARS" as "ARS" | "USD" },
   pesosCents: pesos(amount),
-  payment: { method: "card" as const, cardId: "azul", installments },
+  payment: { method: "card" as const, cardId: "azul" },
+  installments,
   ...more,
 });
 const inDollars = (id: string, spentOn: string, dollars: number, rate: number, categoryId = "juegos") => ({
@@ -27,14 +28,14 @@ const repeats = (id: string, amount: number, more: object = {}) => ({
   detail: id,
   categoryId: "casa",
   currency: "ARS" as "ARS" | "USD",
-  cardId: null as string | null,
+  payment: { method: "account" } as { method: "account" | "card"; cardId?: string },
   day: 10 as number | null,
   fromMonth: "2027-01",
   untilMonth: null as string | null,
   amounts: [{ from: "2027-01", cents: pesos(amount) }],
   ...more,
 });
-const MUSIC = repeats("musica", 10, { cardId: "azul", currency: "USD", day: null });
+const MUSIC = repeats("musica", 10, { payment: { method: "card", cardId: "azul" }, currency: "USD", day: null });
 
 type Input = Parameters<typeof paymentsOf>[0];
 const all = (input: Partial<Input>) =>
@@ -153,7 +154,7 @@ describe("What he has to pay", () => {
   });
 
   it("what is not on a card, has no amount yet or was only a debt is not here", () => {
-    const cash = { ...buy("feria", "2027-01-10", 100), payment: { method: "cash" as const, cardId: null, installments: 1 } };
+    const cash = { ...buy("feria", "2027-01-10", 100), payment: { method: "cash" as const, cardId: null } };
     expect(all({ expenses: [cash, { ...buy("incompleta", "2027-01-10", 0), amount: null, pesosCents: null }] })).toEqual([]);
   });
 });
@@ -317,7 +318,7 @@ describe("His rules", () => {
   it("CRED-18 an empty rule does not warn, and what is not on a card neither", () => {
     const rules = { ...RULES, largeCents: null, limitCents: null };
     expect(warned(buy("heladera", "2027-01-12", 1_000, 12), { rules })).toEqual([]);
-    expect(warned({ ...buy("feria", "2027-01-12", 1_000), payment: { method: "cash" as "card", cardId: "", installments: 1 } })).toEqual([]);
+    expect(warned({ ...buy("feria", "2027-01-12", 1_000), payment: { method: "cash" as "card", cardId: "" } })).toEqual([]);
   });
 
   it("CRED-07 when he edits a purchase, it is not added to itself", () => {

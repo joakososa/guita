@@ -1,14 +1,17 @@
 // Guita PWA. Plain JS, no build step (ADR-0003). What the phone knows is in store.js, the rules in rules/, the frame in
 // shell.js and each screen in views/. Code in English; the text on the screen, in Spanish (ADR-0010).
 
+import * as days from "./views/days.js";
 import * as load from "./views/load.js";
-import { clearNotice, handleError, isBusy, render, show, start } from "./shell.js";
+import * as more from "./views/more.js";
+import { clearNotice, handleError, isBusy, loadScreen, render, show, start } from "./shell.js";
 import { refresh } from "./store.js";
 
 async function bringUpToDate() {
   try {
     await refresh();
     clearNotice();
+    await loadScreen();
     document.body.dataset.updated = new Date().toISOString();
   } catch (error) {
     handleError(error);
@@ -16,7 +19,13 @@ async function bringUpToDate() {
   if (!isBusy()) render({ keepScroll: true });
 }
 
-start();
+start({
+  tabs: [
+    { key: load.key, label: "Cargar", icon: "M12 5v14M5 12h14", screen: load },
+    { key: days.key, label: "Días", icon: "M4 6h16v14H4zM4 10h16M8 3v4M16 3v4", screen: days },
+  ],
+  more,
+});
 show(load); // what was known last time, at once
 bringUpToDate();
 

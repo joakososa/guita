@@ -26,5 +26,21 @@ export function dayName(day, now) {
   return `${WEEKDAYS[date.getUTCDay()]} ${date.getUTCDate()}/${date.getUTCMonth() + 1}`;
 }
 
+const MONTHS = "enero febrero marzo abril mayo junio julio agosto septiembre octubre noviembre diciembre".split(" ");
+/** "enero". @param {string} month YYYY-MM */
+export const monthName = (month) => MONTHS[Number(month.slice(5, 7)) - 1] ?? "";
+
+/** That month and the ones before it, from newest to oldest. @param {string} month YYYY-MM @param {number} count */
+export function monthsUntil(month, count) {
+  const last = Number(month.slice(0, 4)) * 12 + Number(month.slice(5, 7)) - 1;
+  return Array.from({ length: count }, (_, i) => `${Math.floor((last - i) / 12)}-${String(((last - i) % 12) + 1).padStart(2, "0")}`);
+}
+
+/** Every day of a month. @param {string} month YYYY-MM */
+export function daysIn(month) {
+  const count = new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0)).getUTCDate();
+  return Array.from({ length: count }, (_, i) => `${month}-${String(i + 1).padStart(2, "0")}`);
+}
+
 /** @param {string} text */
 export const capital = (text) => text.charAt(0).toUpperCase() + text.slice(1);

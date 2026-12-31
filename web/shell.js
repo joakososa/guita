@@ -8,19 +8,43 @@ const UNDO_MS = 7000;
 const TOAST_MS = 3500;
 
 let screen;
+let tabs = [];
+let more;
+/** The last tab he was in, where "Cerrar" goes back. */
+let lastTab;
 let onSheet = null;
 let toastTimer;
 let onUndo = null;
 
-/** The screen on show: `title()`, `view()`, `actions` by the `data-act` of each button, and `onInput(target)`. */
+/** The screen on show: its `key`, `title()`, `view()`, `actions` by the `data-act` of each button, `onInput(target)`,
+ * `onChange(target)`, `corner()` for what goes next to the title, and `load()` to bring what only it needs. */
 export function show(next) {
   screen = next;
+  if (isTab()) lastTab = next;
+  hideToast();
   render();
+  loadScreen();
+}
+
+const isTab = () => tabs.some(({ key }) => key === screen.key);
+
+/** What the screen on show needs from the server, besides what the phone already keeps. */
+export async function loadScreen() {
+  const loading = screen;
+  if (!loading.load) return;
+  await attempt(() => loading.load());
+  if (screen === loading && !isBusy()) render({ keepScroll: true });
 }
 
 export function render({ keepScroll = false } = {}) {
   const scrolled = $("#view").scrollTop;
   $("#title").textContent = screen.title();
+  put($("#corner"), html`${screen.corner?.()}<button class="btn" data-act="${isTab() ? "more" : "closeMore"}">${isTab() ? "Más" : "Cerrar"}</button>`);
+  put(
+    $("#tabs"),
+    tabs.map(({ key, label, icon }) => html`<button data-act="tab" data-key="${key}" ${key === screen.key && html`aria-current="page"`}>
+      <span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${icon}" /></svg></span>${label}</button>`),
+  );
   put($("#view"), screen.view());
   $("#view").scrollTop = keepScroll ? scrolled : 0;
 }
@@ -46,6 +70,15 @@ export function handleError(error) {
   } else {
     notice("Algo salió mal. Probá de nuevo.");
     console.error(error);
+  }
+}
+
+/** Does something with the server, and says what happened if it could not. */
+export async function attempt(task) {
+  try {
+    await task();
+  } catch (error) {
+    handleError(error);
   }
 }
 
@@ -77,7 +110,9 @@ export function openSheet(content, submit) {
 
 export const closeSheet = () => $("#sheet").close();
 
-export function start() {
+/** The screens with a tab, each with its `label` and `icon`, and the one of "Más". */
+export function start(screens) {
+  ({ tabs, more } = screens);
   $("#sheet").addEventListener("submit", (event) => {
     event.preventDefault();
     const right = onSheet?.($("#sheet input").value);
@@ -92,6 +127,9 @@ export function start() {
     if (!button) return;
     const { act } = button.dataset;
     if (act === "close") return closeSheet();
+    if (act === "tab") return show(tabs.find(({ key }) => key === button.dataset.key).screen);
+    if (act === "more") return show(more);
+    if (act === "closeMore") return show(lastTab);
     if (act === "undo") {
       const undo = onUndo;
       hideToast();
@@ -100,4 +138,5 @@ export function start() {
     if (Object.hasOwn(screen.actions, act)) screen.actions[act](button);
   });
   document.addEventListener("input", (event) => screen.onInput?.(event.target));
+  document.addEventListener("change", (event) => screen.onChange?.(event.target));
 }

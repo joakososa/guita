@@ -27,7 +27,7 @@ Goal, not a promise: deliveries 1 and 2 by 2027-01-04, the first payday of the y
 | 5c | API: totals per day and month, what was learned (see, forget), downloads | In review | 5b |
 | 6 | Dollar rate (Bancor and Ciudad) | In review | 3b |
 | 7 | Screens: visual base and Cargar | In review | 5b, 6 |
-| 7b | Screens: Días and Descartados | To do | 5c, 7 |
+| 7b | Screens: Días and Descartados (and the menu Más, where it lives) | In review | 5c, 7 |
 | 7c | Screens: Más (categories, cards, what was learned, downloads) and the categories of the first time | To do | 5c, 7 |
 | 8 | The notes example goes: server, MCP tools, specs; the PWA spec speaks of expenses | To do | 7b, 7c |
 | 9 | Workers Builds and secrets, by Joaquin (README, Setup 4 to 6); the app on his phone. **Delivery 1 in use** | To do | 2, 6, 8 |

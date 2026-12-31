@@ -1,6 +1,7 @@
 // What the phone knows: a copy of what the server last said, and the expenses not sent yet (LOAD-07). The screens read
 // `data`; only this file changes it.
 
+import { daysOf } from "./rules/days.js";
 import { missingOf, pesosOf } from "./rules/expense.js";
 import { api, read } from "./lib/api.js";
 import { today } from "./lib/format.js";
@@ -81,6 +82,16 @@ export const expensesToComplete = () => all(data.toComplete).filter((expense) =>
 export const expensesOfToday = () => all(data.expenses).filter((expense) => expense.date === today() && isComplete(expense));
 export const findExpense = (id) => all([...data.toComplete, ...data.expenses]).find((expense) => expense.id === id);
 
+/** The expenses of a month and its totals: the ones of the server, or the same rule while something was not sent yet.
+ * Null if the phone does not have that month. */
+export function monthOf(month, answer) {
+  if (!answer && month !== data.month) return null;
+  const saved = answer?.expenses ?? data.expenses;
+  const expenses = all(saved).filter((expense) => expense.date.startsWith(month)).sort(newestFirst);
+  const totals = answer && !expenses.some((expense) => expense.unsent) ? answer.totals : daysOf(expenses);
+  return { expenses, totals };
+}
+
 // ---------- with the server ----------
 
 let running = Promise.resolve();
@@ -90,6 +101,14 @@ function inTurn(task) {
   running = result.catch(() => {});
   return result;
 }
+
+export const readMonth = (month) =>
+  inTurn(async () => {
+    const [expenses, totals] = await Promise.all([read(`/api/expenses?month=${month}`), read(`/api/months/${month}`)]);
+    return { expenses, totals };
+  });
+
+export const readDiscarded = () => inTurn(() => read("/api/expenses?state=discarded"));
 
 /** Sends what is waiting and brings everything up to date. */
 export const refresh = () =>

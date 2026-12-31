@@ -42,16 +42,13 @@ export function monthsBetween(from, to) {
   return months;
 }
 
-/** That month and the ones before it, from newest to oldest. @param {string} month YYYY-MM @param {number} count */
-export function monthsUntil(month, count) {
-  const last = Number(month.slice(0, 4)) * 12 + Number(month.slice(5, 7)) - 1;
-  return Array.from({ length: count }, (_, i) => `${Math.floor((last - i) / 12)}-${String(((last - i) % 12) + 1).padStart(2, "0")}`);
-}
-
-/** Every day of a month. @param {string} month YYYY-MM */
-export function daysIn(month) {
-  const count = new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0)).getUTCDate();
-  return Array.from({ length: count }, (_, i) => `${month}-${String(i + 1).padStart(2, "0")}`);
+/** Every day from one to another, both included. @param {string} from @param {string} to */
+export function daysBetween(from, to) {
+  const days = [];
+  for (const day = new Date(`${from}T00:00:00Z`); day.toISOString().slice(0, 10) <= to; day.setUTCDate(day.getUTCDate() + 1)) {
+    days.push(day.toISOString().slice(0, 10));
+  }
+  return days;
 }
 
 /** @param {string} text */

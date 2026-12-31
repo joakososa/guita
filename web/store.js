@@ -1,7 +1,6 @@
 // What the phone knows: a copy of what the server last said, and the expenses not sent yet (LOAD-07). The screens read
 // `data`; only this file changes it.
 
-import { daysOf } from "./rules/days.js";
 import { missingOf, pesosOf } from "./rules/expense.js";
 import { api, read } from "./lib/api.js";
 import { monthsBetween, today } from "./lib/format.js";
@@ -88,16 +87,6 @@ export const expensesToComplete = () => all(data.toComplete).filter((expense) =>
 export const expensesOfToday = () => all(data.expenses).filter((expense) => expense.date === today() && isComplete(expense));
 export const findExpense = (id) => all([...data.toComplete, ...data.expenses]).find((expense) => expense.id === id);
 
-/** The expenses of a month and its totals: the ones of the server, or the same rule while something was not sent yet.
- * Null if the phone does not have that month. */
-export function monthOf(month, answer) {
-  if (!answer && !data.months.includes(month)) return null;
-  const saved = answer?.expenses ?? data.expenses;
-  const expenses = all(saved).filter((expense) => expense.date.startsWith(month)).sort(newestFirst);
-  const totals = answer && !expenses.some((expense) => expense.unsent) ? answer.totals : daysOf(expenses);
-  return { expenses, totals };
-}
-
 /** The ones from one day to another, or until now, of the answer of the server or of the phone; null if it does not have them. */
 export function expensesBetween({ from, to }, answer = null) {
   if (!answer && !monthsBetween(from, to ?? today()).every((month) => data.months.includes(month))) return null;
@@ -114,24 +103,24 @@ function inTurn(task) {
   return result;
 }
 
-export const readMonth = (month) =>
-  inTurn(async () => {
-    const [expenses, totals] = await Promise.all([read(`/api/expenses?month=${month}`), read(`/api/months/${month}`)]);
-    return { expenses, totals };
-  });
+/** The expenses of the calendar months that go from one day to another, or until now. */
+export const readExpenses = ({ from, to }) => inTurn(() => expensesOf(monthsBetween(from, to ?? today())));
+const expensesOf = async (months) => (await Promise.all(months.map((month) => read(`/api/expenses?month=${month}`)))).flat();
 
 // ---------- his months ----------
 
 /** The one that is open: the last one he started. */
 export const openMonth = () => data.budgets.find(({ confirmedAt }) => confirmedAt);
+/** The ones he started, from newest to oldest. */
+export const startedMonths = () => data.budgets.filter(({ confirmedAt }) => confirmedAt);
 export const draftMonth = () => data.budgets.find(({ confirmedAt }) => !confirmedAt);
 
 /** His months, the numbers of the open one, and the expenses since it started or since the 1st, whichever is before. */
 async function bringMonth(budgets) {
   const open = budgets.find(({ confirmedAt }) => confirmedAt);
   const months = monthsBetween(open?.startedOn ?? today(), today());
-  const [budget, ...expenses] = await Promise.all([open ? read(`/api/budgets/${open.id}`) : null, ...months.map((month) => read(`/api/expenses?month=${month}`))]);
-  Object.assign(data, { budgets, budget, months, expenses: expenses.flat().sort(newestFirst) });
+  const [budget, expenses] = await Promise.all([open ? read(`/api/budgets/${open.id}`) : null, expensesOf(months)]);
+  Object.assign(data, { budgets, budget, months, expenses: expenses.sort(newestFirst) });
 }
 
 export const readBudgets = () =>
@@ -143,8 +132,8 @@ export const readBudgets = () =>
 /** A month that is not on the phone: its numbers and its expenses. */
 export const readPast = ({ id, startedOn, endsOn }) =>
   inTurn(async () => {
-    const [budget, ...expenses] = await Promise.all([read(`/api/budgets/${id}`), ...monthsBetween(startedOn, endsOn).map((month) => read(`/api/expenses?month=${month}`))]);
-    return { budget, expenses: expenses.flat() };
+    const [budget, expenses] = await Promise.all([read(`/api/budgets/${id}`), expensesOf(monthsBetween(startedOn, endsOn))]);
+    return { budget, expenses };
   });
 
 export const readBudget = (id) => inTurn(() => read(`/api/budgets/${id}`));

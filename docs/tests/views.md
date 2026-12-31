@@ -1,6 +1,6 @@
 # Tests: what he sees in Mes (`docs/specs/views.md`)
 
-The numbers are in `test/month.test.ts` and the screen in `e2e/month.spec.ts`. VIEW-08 comes with row 13b of the plan.
+The numbers are in `test/month.test.ts` and the screen in `e2e/month.spec.ts`.
 
 | Requirement | Test | What it proves |
 | --- | --- | --- |
@@ -11,3 +11,5 @@ The numbers are in `test/month.test.ts` and the screen in `e2e/month.spec.ts`. V
 | VIEW-07 (past months) | VIEW-07 an archived category is only there if that month had something in it · VIEW-07 an archived sub-category with expenses is still inside its category… | |
 | VIEW-02, VIEW-06 (on the screen) | VIEW-06 where he spends the most… · VIEW-02 what did not go as planned… (`e2e/month.spec.ts`) | Each one in its place, with the amounts written, and touching it opens its category |
 | VIEW-07 (on the screen) | VIEW-07 he sees a past month… (`e2e/month.spec.ts`) | It cannot be adjusted any more; taking out an old expense changes its numbers |
+| VIEW-08 (Días with his months) | VIEW-08, BUD-09 they are his, from one payday to the next… · BUD-09 without any month of his… (`test/month.test.ts`) | The first calendar month ends the day before his first payday |
+| | VIEW-08, BUD-09 Días shows his months… (`e2e/month.spec.ts`) · VIEW-08 the days of a month of his go on past the end of the year… (`test/draft.test.ts`) | An expense at each side of a payday is in its month |

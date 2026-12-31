@@ -66,6 +66,19 @@ export function periodOf(day, months) {
 }
 
 /**
+ * The months he can choose, from newest to oldest: his, and before the first one the calendar ones (VIEW-08, BUD-09).
+ * @param {string} today @param {{ startedOn: string }[]} months @param {number} count
+ */
+export function periodsUntil(today, months, count) {
+  const periods = [];
+  for (let day = today; periods.length < count; day = dayOf(dayNumber(periods.at(-1)?.from ?? day) - 1)) {
+    const period = periodOf(day, months);
+    periods.push({ ...period, isHis: months.some(({ startedOn }) => startedOn === period.from) });
+  }
+  return periods;
+}
+
+/**
  * What he planned, spent and has left in each category and sub-category (BUD-05, BUD-11, BUD-12).
  * @param {{ categories: Category[], estimates: Estimate[], expenses: Expense[] }} month
  * @returns {Group[]} in the order of the categories
@@ -180,6 +193,9 @@ export const nameMonth = (startedOn) => dayOf(dayNumber(startedOn) + 15).slice(0
 
 /** Today included, until a month after he was paid; 0 if it already passed. @param {string} startedOn @param {string} today */
 export const daysLeft = (startedOn, today) => Math.max(0, monthLater(startedOn) - dayNumber(today));
+
+/** The last day before he is likely to be paid again, or today if that passed. @param {string} startedOn @param {string} today */
+export const lastDay = (startedOn, today) => dayOf(Math.max(monthLater(startedOn) - 1, dayNumber(today)));
 
 /** What did not go as planned (VIEW-02), the largest first. @param {Group[]} groups */
 export function deviationsOf(groups) {

@@ -6,6 +6,7 @@ import { asSomebodyNew as test, open } from "./screen";
 
 /** That many days ago in Argentina. */
 const ago = (days: number) => new Date(Date.now() - days * 86_400_000).toLocaleDateString("sv-SE", { timeZone: "America/Argentina/Buenos_Aires" });
+const short = (day: string) => `${Number(day.slice(8))}/${Number(day.slice(5, 7))}`;
 const pesos = (amount: number) => amount * 100;
 
 async function ok(answer: ReturnType<APIRequestContext["post"]>): Promise<{ id: string }> {
@@ -402,4 +403,28 @@ test("BUD-07, BUD-08 once started, he corrects the day he was paid, and undoes a
   await expect(group(page, "Súper")).toContainText("$15.000 de $100.000");
   await page.getByRole("button", { name: "Deshacer", exact: true }).click();
   await expect(group(page, "Súper")).toContainText("$15.000 de $200.000");
+});
+
+test("VIEW-08, BUD-09 Días shows his months, and calendar ones before the first", async ({ page, request }) => {
+  // Given two months, with an expense at each side of the last payday, and one before the first
+  await givenMonth(request, 40);
+  await givenMonth(request, 10);
+  await spend(request, ids.market, 5_000, 3, { detail: "Verduras" });
+  await spend(request, ids.market, 9_000, 11, { detail: "Carne" });
+  await spend(request, ids.market, 7_000, 41, { detail: "Pan" });
+  await open(page);
+  // When he goes to Días, he sees the month that is open
+  await page.getByRole("button", { name: "Días", exact: true }).click();
+  await expect(page.locator("#days > li")).toHaveCount(1);
+  await expect(page.locator("#days")).toContainText("Verduras");
+  await expect(page.locator(".axis")).toContainText(short(ago(10)));
+  // Then the previous one ends the day before the last payday
+  await page.getByLabel("Mes", { exact: true }).selectOption({ index: 1 });
+  await expect(page.locator("#days")).toContainText("Carne");
+  await expect(page.locator("#days > li")).toHaveCount(1);
+  await expect(page.locator(".axis")).toHaveText(`${short(ago(40))}${short(ago(11))}`);
+  // And before the first payday, the calendar month up to that day
+  await page.getByLabel("Mes", { exact: true }).selectOption({ index: 2 });
+  await expect(page.locator("#days")).toContainText("Pan");
+  await expect(page.locator(".axis")).toContainText(short(ago(41)));
 });

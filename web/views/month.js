@@ -4,7 +4,7 @@ import { biggest, daysLeft, deviationsOf, nameMonth } from "../rules/month.js";
 import { capital, money, monthName, today } from "../lib/format.js";
 import { html } from "../lib/html.js";
 import { loadScreen, render, show } from "../shell.js";
-import { categoryOf, data, draftMonth, expensesBetween, openMonth, readBudgets, readPast } from "../store.js";
+import { categoryOf, data, draftMonth, expensesBetween, openMonth, readBudgets, readPast, startedMonths } from "../store.js";
 import * as build from "./build.js";
 import * as category from "./category.js";
 import * as income from "./income.js";
@@ -21,11 +21,9 @@ let chosen = null;
 let answer = null;
 let part = "plan";
 
-const started = () => data.budgets.filter(({ confirmedAt }) => confirmedAt);
-
 export async function load() {
   await readBudgets();
-  const past = started().find(({ id, endsOn }) => id === chosen && endsOn);
+  const past = startedMonths().find(({ id, endsOn }) => id === chosen && endsOn);
   if (!past) {
     chosen = null;
     return;
@@ -40,7 +38,7 @@ export const shown = () => (!chosen ? data.budget : answer?.budget.id === chosen
 export const expenses = () => expensesBetween({ from: shown().startedOn, to: shown().endsOn }, chosen && answer.expenses);
 
 export const corner = () =>
-  started().length > 1 && html`<select id="month" aria-label="Mes">${started().map(
+  startedMonths().length > 1 && html`<select id="month" aria-label="Mes">${startedMonths().map(
     (one, i) => html`<option value="${one.id}" ${(chosen ? one.id === chosen : i === 0) && "selected"}>${capital(nameOf(one))} ${nameMonth(one.startedOn).slice(0, 4)}</option>`,
   )}</select>`;
 
@@ -119,7 +117,7 @@ function top({ startedOn, lines, previousLines }) {
   const rows = biggest(lines, previousLines ?? [], data.categories);
   const total = rows.reduce((sum, { spent }) => sum + spent, 0);
   const max = Math.max(1, ...rows.flatMap(({ spent, before }) => [spent, before]));
-  const previous = previousLines && started().find((one) => one.startedOn < startedOn);
+  const previous = previousLines && startedMonths().find((one) => one.startedOn < startedOn);
   const compared = ({ spent, before }) => {
     if (!before) return `nada en ${nameOf(previous)}`;
     if (spent === before) return `igual que en ${nameOf(previous)}`;

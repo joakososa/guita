@@ -283,14 +283,14 @@ test.describe("with his lists", () => {
     await open(page);
     await page.getByRole("button", { name: "Más", exact: true }).click();
     // When he opens each screen
-    for (const name of ["Categorías", "Tarjetas", "Lo que aprendió", "Descartados"]) {
+    for (const name of ["Categorías", "Tarjetas y reglas", "Lo que aprendió", "Descartados"]) {
       await page.getByRole("button", { name }).click();
       await expect(page.locator("#title")).toHaveText(name);
       await expect(page.locator("#view .list")).not.toHaveCount(0);
       // Then nothing goes past the screen nor is too small
       const { wide, small } = await page.evaluate(() => ({
         wide: document.querySelector("#view")!.scrollWidth - document.querySelector("#view")!.clientWidth,
-        small: [...document.querySelectorAll("button, input, select")].filter((one) => one.getBoundingClientRect().height < 44).map((one) => one.textContent),
+        small: [...document.querySelectorAll("button, input, select")].filter((one) => (one.closest("label.check") ?? one).getBoundingClientRect().height < 44).map((one) => one.textContent),
       }));
       expect({ name, wide, small }).toEqual({ name, wide: 0, small: [] });
       await page.getByRole("button", { name: "‹ Volver a Más" }).click();

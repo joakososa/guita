@@ -28,6 +28,9 @@ export const data = {
   /** His months, from newest to oldest, and the one that is open with its numbers. */
   budgets: [],
   budget: null,
+  /** What he has to pay and what he paid (docs/specs/credit.md), and his card rules. */
+  payments: [],
+  rules: null,
   /** The last full download, or null (DWN-03). */
   lastDownload: null,
   dollar: { rate: null, outdated: true },
@@ -137,9 +140,13 @@ function withExpenses(expenses) {
   return mine.length ? { ...budget, lines: plusExpenses(budget.lines, mine, categories) } : budget;
 }
 
-/** Its numbers again, after an expense changed. If they do not arrive, they come the next time. */
-async function refreshBudget() {
-  if (data.budget) data.budget = await read(`/api/budgets/${data.budget.id}`).catch(() => data.budget);
+/** The numbers again, after something they come from changed. If they do not arrive, they come the next time. */
+async function refreshNumbers() {
+  const [budget, payments] = await Promise.all([
+    data.budget && read(`/api/budgets/${data.budget.id}`).catch(() => data.budget),
+    read("/api/payments").catch(() => data.payments),
+  ]);
+  Object.assign(data, { budget, payments });
   writeLocal(DATA_KEY, data);
 }
 
@@ -190,10 +197,10 @@ export const refresh = () =>
   inTurn(async () => {
     await sendWaiting();
     const since = data.learnedUntil ? `?since=${encodeURIComponent(data.learnedUntil)}` : "";
-    const [categories, cards, learned, budgets, toComplete, dollar, downloads] = await Promise.all(
-      ["categories", "cards", `learned${since}`, "budgets", "expenses?state=to_complete", "dollar", "downloads"].map((path) => read(`/api/${path}`)),
+    const [categories, cards, learned, budgets, toComplete, dollar, downloads, payments, rules] = await Promise.all(
+      ["categories", "cards", `learned${since}`, "budgets", "expenses?state=to_complete", "dollar", "downloads", "payments", "card-rules"].map((path) => read(`/api/${path}`)),
     );
-    Object.assign(data, { categories, cards, toComplete, dollar, lastDownload: downloads.last });
+    Object.assign(data, { categories, cards, toComplete, dollar, payments, rules, lastDownload: downloads.last });
     learn(learned);
     await bringMonth(budgets);
     writeLocal(DATA_KEY, data);
@@ -203,7 +210,7 @@ export const send = () =>
   inTurn(async () => {
     if (await sendWaiting()) {
       learn(await read(`/api/learned${data.learnedUntil ? `?since=${encodeURIComponent(data.learnedUntil)}` : ""}`));
-      await refreshBudget();
+      await refreshNumbers();
     }
   });
 
@@ -281,7 +288,7 @@ export const change = (id, version, body) =>
     const { status, data: answer } = await api("PATCH", `/api/expenses/${id}`, { version: version || 1, ...body });
     if (status === 200) {
       keep(answer);
-      await refreshBudget();
+      await refreshNumbers();
       return { ok: true, current: answer };
     }
     if (status === 409) {
@@ -300,7 +307,18 @@ export const saveItem = (list, item, body) =>
   inTurn(async () => {
     const saved = await write(list, item, body);
     await bring(list);
+    if (list === "cards" && body.dates) await refreshNumbers(); // its purchases take their place (CRED-11)
     return saved;
+  });
+
+/** @returns {Promise<boolean>} false if they changed somewhere else: those are the ones that stay */
+export const saveRules = (changes) =>
+  inTurn(async () => {
+    const { status, data: answer } = await api("PATCH", "/api/card-rules", { version: data.rules.version, ...changes });
+    if (status !== 200 && status !== 409) throw new Error(answer?.error ?? `The server could not save: ${status}`);
+    data.rules = status === 409 ? answer.current : answer;
+    writeLocal(DATA_KEY, data);
+    return status === 200;
   });
 
 /** Several categories at once, `{ item, body }` each: first the ones that are not inside another one. */

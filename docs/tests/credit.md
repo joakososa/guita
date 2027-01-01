@@ -1,8 +1,7 @@
 # Tests: cards, instalments and due dates (`docs/specs/credit.md`)
 
 When each payment is due and in which month it counts, in `test/credit.test.ts`, on the pure rules of
-`web/rules/credit.js` (ADR-0016). What is saved, through the API, is in the second table. The screens come with
-row 17 of the plan.
+`web/rules/credit.js` (ADR-0016). What is saved, through the API, and the screens are in the other tables.
 
 | Requirement | Test | What it proves |
 | --- | --- | --- |
@@ -52,3 +51,11 @@ What he pays, the charges and his rules, through the API (`test/payments.test.ts
 | CRED-17 (the amount of that month only) | CRED-17 the amount he corrects is only of that month | |
 | CRED-19 (a late payment) | CRED-19 what he did not pay in January goes to February… | It leaves January, so it is counted once |
 | ADR-0005, ADR-0007, ADR-0019 | an old version is refused, also the first time · sending a mark again… · nobody sees, marks or undoes… | |
+
+On the screen (`e2e/credit.spec.ts`, each test with somebody new):
+
+| Requirement | Test | What it proves |
+| --- | --- | --- |
+| CRED-02, CRED-11, CRED-12 (his cards) | CRED-02, CRED-11, CRED-12 he says when a card closes… | The one without dates asks for them; changing the closing day keeps the previous statements |
+| CRED-04 (the day of the dollars) | CRED-04 the dollars cannot be due after the pesos… | It says why, and it is optional |
+| CRED-07, CRED-18 (his rules) | CRED-07, CRED-18 he sets his rules, and sees which months go over his limit | They are kept, and an empty one is no rule |

@@ -263,6 +263,13 @@ export function comingMonths(payments, { startedOn, months, today, count }) {
   });
 }
 
+/** What is due that calendar month of purchases in instalments, of all the cards (CRED-18). @param {Payment[]} payments @param {string} month @param {string} [without] a purchase */
+export const installmentsDue = (payments, month, without) =>
+  payments
+    .filter(({ dueOn }) => dueOn?.startsWith(month))
+    .flatMap(({ lines }) => lines.filter(({ kind, of, id }) => kind === "purchase" && of > 1 && id !== without))
+    .reduce((sum, { pesosCents }) => sum + pesosCents, 0);
+
 /**
  * What goes against his rules in a purchase; it warns, it does not stop him (CRED-07, CRED-18).
  * @param {Purchase & { repeats?: boolean }} purchase
@@ -287,11 +294,7 @@ export function warningsOf(purchase, { rules, payments, dates }) {
   const own = paymentsOf({ cards: [{ id: payment.cardId, dates }], expenses: [purchase], recurring: [], charges: [], marks: [], until: "", rate: null });
   const months = own.map(({ dueOn, pesosCents }) => {
     const month = (dueOn ?? "").slice(0, 7);
-    const already = payments
-      .filter((one) => one.dueOn?.startsWith(month))
-      .flatMap(({ lines }) => lines.filter(({ kind, of, id }) => kind === "purchase" && of > 1 && id !== purchase.id))
-      .reduce((sum, line) => sum + line.pesosCents, 0);
-    return { month, pesosCents: already + pesosCents };
+    return { month, pesosCents: installmentsDue(payments, month, purchase.id) + pesosCents };
   });
   const over = months.filter((one) => one.pesosCents > limitCents);
   return over.length ? [...warnings, { rule: "limit", months: over }] : warnings;

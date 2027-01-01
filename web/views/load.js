@@ -2,15 +2,16 @@
 // already saved (LOAD-05, MOV-01).
 
 import { tree } from "../rules/categories.js";
+import { paymentsIn, paymentsOf, warningsOf } from "../rules/credit.js";
 import { valuesOf } from "../rules/draft.js";
-import { paceOf } from "../rules/month.js";
+import { groupPaceOf, nameMonth } from "../rules/month.js";
 import { readFigures } from "../rules/phrase.js";
-import { capital, dayName, figures, money, today } from "../lib/format.js";
+import { capital, dayName, figures, money, monthName, shortDay, today } from "../lib/format.js";
 import { html, put } from "../lib/html.js";
 import * as store from "../store.js";
 import { attempt, closeSheet, hideToast, loadScreen, notice, openSheet, render, show, toast } from "../shell.js";
 import * as downloads from "./downloads.js";
-import { bar, named, orNothing, paidWith, PAYMENTS, row, unsent } from "./pieces.js";
+import { bar, named, orNothing, paidWith, PAYMENTS, row, toPay, unsent } from "./pieces.js";
 
 const EXAMPLES = ["14 mil, pollo con papas, amigos", "zapatillas 3 cuotas de 20 mil", "20 dólares, curso online", "Ayer 9500 taxi, efectivo"];
 /** Where the category came from, when he did not say it (PHR-09). */
@@ -86,7 +87,7 @@ function understood() {
       ${fact("payment", "Forma de pago", payment.method === "card" && !payment.cardId ? "¿Con qué tarjeta?" : paidWith(payment), missing.includes("card"))}
       ${payment.method === "card" && fact("installments", "Cuotas", installments === 1 ? "1 pago" : `${installments}${amount ? ` de ${money(Math.round(amount.cents / installments), currency)}` : ""}`)}
     </div>
-    ${!draft.expense && !missing.includes("debt") && effect({ categoryId, pesosCents, payment, date })}
+    ${!missing.includes("debt") && (!draft.expense || payment.method === "card") && effect({ categoryId, pesosCents, payment, date, amount, installments })}
     ${missing.includes("debt") && html`<div class="note"><p>Queda a completar hasta que esté la parte de Deudas. Todavía no suma en el mes.</p></div>`}
     <div class="row">
       <button class="btn primary grow" data-act="save">${missing.length ? "Guardar a completar" : "Guardar"}</button>
@@ -96,23 +97,60 @@ function understood() {
 }
 
 /** How he goes in that category of the month that is open, with this expense already in (BUD-06). */
-function effect({ categoryId, pesosCents, payment, date }) {
+function effect(expense) {
+  const { categoryId, payment, date } = expense;
+  if (payment.method === "card") return payment.cardId && withCard(expense);
   const budget = store.openBudget();
   if (!budget || !categoryId || date < budget.startedOn) return "";
-  const name = named(store.categoryOf(categoryId));
-  if (payment.method === "card") return html`<div id="effect" class="effect"><b>${name}</b><p class="meta">Con tarjeta, no cuenta todavía en el presupuesto.</p></div>`;
+  return html`<div id="effect" class="effect">${inCategory(budget, categoryId, { spent: expense.pesosCents ?? 0 }, expense.pesosCents === null)}</div>`;
+}
+
+/** `more` is what this expense adds, spent or to be paid this month. */
+function inCategory(budget, categoryId, more, isUnknown = false) {
+  const category = store.categoryOf(categoryId);
   const line = budget.lines.flatMap((group) => (group.inside.length ? group.inside : [group])).find((one) => one.categoryId === categoryId);
   const plan = line?.adjusted ?? null;
-  const spent = (line?.spent ?? 0) + (pesosCents ?? 0);
-  const said = `${pesosCents === null ? "Vas" : "Con esto vas"} ${money(spent)}`;
-  if (plan === null) return html`<div id="effect" class="effect"><b>${name}</b><p class="meta">No estimaste nada este mes. ${said}.</p></div>`;
-  const { expected, fast } = paceOf({ cents: plan, spent, startedOn: budget.startedOn, today: today(), paced: store.categoryOf(categoryId).paced });
-  const left = plan - spent;
-  return html`<div id="effect" class="effect">
-    <div class="between"><b>${name}</b>${left < 0 ? html`<b class="pill bad num">Te pasás por ${money(-left)}</b>` : html`<span class="num">Quedan <b>${money(left)}</b></span>`}</div>
-    ${bar({ color: store.categoryOf(categoryId).color, spent, plan, at: expected })}
-    <p class="meta">${said} de ${money(plan)}.${expected !== null && ` Para hoy deberías ir por ${money(Math.round(expected / 100) * 100)}.`}${fast && left >= 0 && html` <b class="pill warn">Vas rápido.</b>`}</p>
+  const spent = (line?.spent ?? 0) + (more.spent ?? 0);
+  const committed = (line?.committed ?? 0) + (more.committed ?? 0);
+  const said = `${isUnknown ? "Vas" : "Con esto vas"} ${money(spent)}`;
+  if (plan === null) return html`<b>${named(category)}</b><p class="meta">No estimaste nada este mes. ${said}${toPay(committed)}.</p>`;
+  const all = { inside: [], categoryId, adjusted: plan, spent, committed, fixed: line.fixed };
+  const { expected, fast } = groupPaceOf(all, { startedOn: budget.startedOn, today: today(), categories: store.data.categories });
+  const left = plan - spent - committed;
+  return html`<div class="between"><b>${named(category)}</b>${left < 0 ? html`<b class="pill bad num">Te pasás por ${money(-left)}</b>` : html`<span class="num">Quedan <b>${money(left)}</b></span>`}</div>
+    ${bar({ color: category.color, spent, committed, plan, at: expected })}
+    <p class="meta">${said} de ${money(plan)}${toPay(committed)}.${expected !== null && ` Para hoy deberías ir por ${money(Math.round(expected / 100) * 100)}${committed > 0 ? ", contando lo que falta pagar" : ""}.`}${fast && left >= 0 && html` <b class="pill warn">Vas rápido.</b>`}</p>`;
+}
+
+/** When he pays a card purchase, what it takes from this month if it is already in, and what goes against his rules. */
+function withCard({ categoryId, payment, date, amount, pesosCents, installments }) {
+  const card = store.cardOf(payment.cardId);
+  const purchase = { id: draft.expense?.id ?? "", detail: null, categoryId, date, amount, pesosCents, payment, installments, fromMonth: draft.expense?.fromMonth ?? null };
+  const warnings = store.data.rules ? warningsOf(purchase, { rules: store.data.rules, payments: store.data.payments, dates: card.dates }).map(warning) : [];
+  if (!card.dates.length) {
+    return html`<div id="effect" class="effect"><p><b class="pill warn">No cuenta todavía: falta cuándo cierra y cuándo vence ${card.name}.</b> Ponelo en Más, Tarjetas y reglas.</p>${warnings}</div>`;
+  }
+  if (!amount) return "";
+  const own = paymentsOf({ cards: [card], expenses: [purchase], recurring: [], charges: [], marks: [], until: "", rate: null });
+  const budget = !draft.expense && store.openBudget();
+  const committed = budget ? paymentsIn(own, store.spanOf(budget)).reduce((sum, one) => sum + one.pesosCents, 0) : 0;
+  const day = shortDay(own[0].dueOn);
+  return html`<div id="effect" class="effect">${warnings}
+    ${committed > 0 && categoryId && inCategory(budget, categoryId, { committed })}
+    <p class="meta">${installments > 1 ? `Son ${installments} cuotas de ${money(own.at(-1).cents, amount.currency)}. La primera vence el ${day}.` : `La pagás el ${day}.`}${!committed && budget && ` No toca el presupuesto de ${monthName(nameMonth(budget.startedOn))}.`}</p>
   </div>`;
+}
+
+/** It warns, it does not stop him (CRED-07). */
+function warning(one) {
+  if (one.rule === "large") {
+    const { dollars, subscriptions } = store.data.rules;
+    const allowed = [`compras desde ${money(one.pesosCents)}`, dollars && "en dólares", subscriptions && "suscripciones"].filter(Boolean);
+    return html`<p class="note warn">Va contra tu regla: con tarjeta, solo ${allowed.join(", ").replace(/, ([^,]*)$/, " o $1")}.</p>`;
+  }
+  const amounts = [...new Set(one.months.map(({ pesosCents }) => pesosCents))];
+  const parts = amounts.map((cents, i) => `${money(cents)}${i ? "" : " de cuotas"} en ${listed(one.months.filter(({ pesosCents }) => pesosCents === cents).map(({ month }) => monthName(month)))}`);
+  return html`<p class="note warn">Con esta compra vas a pagar ${parts.join("; ")}. Tu tope es ${money(store.data.rules.limitCents)}.</p>`;
 }
 
 /** Which rate, from which bank and which day (USD-02), and whether it is not today's (USD-03). */

@@ -2,7 +2,7 @@
 // `data`; only this file changes it.
 
 import { missingOf, pesosOf } from "./rules/expense.js";
-import { plusExpenses } from "./rules/month.js";
+import { lastDay, plusExpenses } from "./rules/month.js";
 import { api, read } from "./lib/api.js";
 import { monthsBetween, today } from "./lib/format.js";
 
@@ -129,6 +129,9 @@ async function bringMonth(budgets) {
   const [budget, expenses] = await Promise.all([open ? read(`/api/budgets/${open.id}`) : null, expensesOf(months)]);
   Object.assign(data, { budgets, budget, months, expenses: expenses.sort(newestFirst) });
 }
+
+/** The days of one of his months, to know which payments count in it: the open one ends the day before he is likely to be paid. */
+export const spanOf = ({ startedOn, endsOn }) => ({ from: startedOn, to: endsOn ?? lastDay(startedOn, today()), months: startedMonths() });
 
 /** The open month, with what was not sent yet already counted (BUD-06, LOAD-07); null if there is none. */
 export function openBudget() {

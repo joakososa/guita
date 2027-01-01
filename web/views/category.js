@@ -77,7 +77,7 @@ function expenses() {
   if (!known) return notOnPhone("Los gastos de ese mes");
   const mine = known.filter(({ categoryId }) => categoryId === id || (id && categoryOf(categoryId)?.parentId === id));
   const isCard = ({ payment }) => payment.method === "card";
-  const withCard = mine.filter(isCard);
+  const withCard = mine.filter((one) => isCard(one) && !one.fromMonth);
   return html`${toPayThisMonth()}<h2 class="sec">Gastos</h2>
     <ul class="list" id="expenses">${orNothing(mine.filter((one) => !isCard(one)).map(row), "Todavía no gastaste nada acá.")}</ul>
     ${withCard.length > 0 && html`<h2 class="sec">Compraste con tarjeta</h2>

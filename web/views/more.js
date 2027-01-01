@@ -7,6 +7,7 @@ import * as categories from "./categories.js";
 import * as discarded from "./discarded.js";
 import * as downloads from "./downloads.js";
 import * as learned from "./learned.js";
+import * as recurring from "./recurring.js";
 
 export const key = "more";
 export const title = () => "Más";
@@ -14,6 +15,7 @@ export const title = () => "Más";
 const SCREENS = [
   { screen: categories, about: "Sub-categorías, colores y palabras clave" },
   { screen: cards, about: "Cierres, vencimientos y tope de cuotas" },
+  { screen: recurring, about: "Lo que se repite todos los meses" },
   { screen: learned, about: "En qué categoría pone cada cosa" },
   { screen: discarded, about: "Los gastos que sacaste, para restaurarlos" },
 ];

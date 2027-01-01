@@ -154,3 +154,95 @@ test("BUD-17, BUD-22 a category shows what it has to pay this month, and what he
   await expect(page.locator("#with-card")).toContainText("Auriculares");
   await expect(page.locator("#expenses")).toContainText("Todavía no gastaste nada acá");
 });
+
+async function goToRecurring(page: Page) {
+  await page.getByRole("button", { name: "Más", exact: true }).click();
+  await page.getByRole("button", { name: "Gastos recurrentes" }).click();
+}
+const recurring = (page: Page, name: string) => page.locator("#recurring .item", { hasText: name });
+const saveSheet = (page: Page) => page.locator("#sheet").getByRole("button", { name: "Guardar" }).click();
+
+test("CRED-03, CRED-16 he adds a recurring expense, changes its amount from next month on, and stops it", async ({ page, request }) => {
+  // Given a rent that he adds, first without saying how much
+  await open(page);
+  await goToRecurring(page);
+  await page.getByRole("button", { name: "Agregar gasto recurrente" }).click();
+  await page.getByLabel("¿Qué es?").fill("Alquiler");
+  await saveSheet(page);
+  await expect(page.locator("[data-error]")).toHaveText("Poné cuánto es por mes.");
+  await page.getByLabel("Monto por mes").fill("300.000");
+  await page.getByLabel("Categoría").selectOption({ label: "Ropa" });
+  await page.getByLabel("Día en que vence").fill("10");
+  await saveSheet(page);
+  await expect(recurring(page, "Alquiler")).toContainText("Ropa · Mercado Pago, el 10");
+  await expect(recurring(page, "Alquiler")).toContainText("$300.000");
+  // When it goes up from next month on
+  await recurring(page, "Alquiler").click();
+  await page.getByLabel("Monto por mes").fill("350.000");
+  await page.getByLabel("El monto, desde").selectOption(month(1));
+  await saveSheet(page);
+  // Then this month keeps the previous one
+  await expect.poll(async () => (await (await request.get("/api/recurring")).json())[0].amounts).toHaveLength(2);
+  await expect(recurring(page, "Alquiler")).toContainText("$300.000");
+  // And one from this month that he added by mistake just goes
+  await recurring(page, "Alquiler").click();
+  await page.getByRole("button", { name: "Dar de baja" }).click();
+  await page.getByRole("button", { name: "Ninguno, sacalo" }).click();
+  await expect(page.locator("#recurring")).toContainText("Todavía no tenés ninguno");
+  await expect(page.locator("#stopped")).toHaveCount(0);
+});
+
+test("CRED-03 he stops a recurring expense, saying which is the last one, and brings it back", async ({ page, request }) => {
+  // Given a gym he has paid for two months
+  const categoryId = (await (await request.get("/api/categories")).json()).find(({ name }: { name: string }) => name === "Ropa").id;
+  await add(request, "recurring", { detail: "Gimnasio", categoryId, payment: { method: "account" }, currency: "ARS", fromMonth: month(-2), cents: pesos(20_000) });
+  await open(page);
+  await goToRecurring(page);
+  await expect(recurring(page, "Gimnasio")).toContainText("sin fecha");
+  // When he does not pay this month's
+  await recurring(page, "Gimnasio").click();
+  await page.getByRole("button", { name: "Dar de baja" }).click();
+  await page.getByRole("button", { name: `El de ${named(-1)}` }).click();
+  await expect(page.locator("#stopped")).toContainText(`El último fue el de ${named(-1)}`);
+  // Then it can be brought back
+  await page.getByRole("button", { name: "Volver a activar" }).click();
+  await expect(recurring(page, "Gimnasio")).toBeVisible();
+  await expect(page.locator("#stopped")).toHaveCount(0);
+});
+
+test("CRED-16 he marks an expense as recurring when he loads it, and undoing takes both out", async ({ page, request }) => {
+  // Given an expense that repeats
+  await open(page);
+  await page.locator("#phrase").fill("12 mil, streaming, ropa");
+  await page.getByLabel("Se repite cada mes").check();
+  await page.getByRole("button", { name: "Guardar", exact: true }).click();
+  // Then today's counts by itself, and it repeats from the next month on, that same day
+  await expect.poll(async () => (await request.get("/api/recurring")).json()).toMatchObject([{ detail: "Streaming", day: Number(now().slice(8)), fromMonth: month(1), amounts: [{ cents: pesos(12_000) }] }]);
+  // And if he undoes it, none of the two stays
+  await page.getByRole("button", { name: "Deshacer" }).click();
+  await expect(page.locator("#phrase")).toHaveValue("12 mil, streaming, ropa");
+  const [{ untilMonth }] = await (await request.get("/api/recurring")).json();
+  expect(untilMonth).toBe(month(0));
+  await goToRecurring(page);
+  await expect(page.locator("#recurring")).toContainText("Todavía no tenés ninguno");
+});
+
+test("CRED-14 he loads once the instalments of something he bought before Guita", async ({ page, request }) => {
+  // Given a card with its dates
+  await add(request, "cards", { name: "Azul", dates: { from: month(-1), closingDay: 31, dueDay: 10 } });
+  await open(page);
+  await goToCards(page);
+  // When he says that 4 instalments of $50.000 are left
+  await page.getByRole("button", { name: "Cargar cuotas de antes" }).click();
+  await page.getByLabel("¿Qué compraste?").fill("Heladera");
+  await page.getByLabel("¿Cuánto es cada cuota?").fill("50.000");
+  await page.getByLabel("¿Cuántas te faltan?").fill("4");
+  await page.getByLabel("Categoría").selectOption({ label: "Ropa" });
+  await page.getByLabel("¿Cuándo pagás la próxima?").selectOption({ label: `Azul, el 10/${Number(month(1).slice(5))}` });
+  await saveSheet(page);
+  // Then each of the next 4 months has one
+  await expect(page.locator("#installments li", { hasText: "$50.000" })).toHaveCount(4);
+  // And undoing takes them out
+  await page.getByRole("button", { name: "Deshacer" }).click();
+  await expect(page.locator("#installments")).toHaveCount(0);
+});

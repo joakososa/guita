@@ -283,7 +283,7 @@ test.describe("with his lists", () => {
     await open(page);
     await page.getByRole("button", { name: "Más", exact: true }).click();
     // When he opens each screen
-    for (const name of ["Categorías", "Tarjetas y reglas", "Lo que aprendió", "Descartados"]) {
+    for (const name of ["Categorías", "Tarjetas y reglas", "Gastos recurrentes", "Lo que aprendió", "Descartados"]) {
       await page.getByRole("button", { name }).click();
       await expect(page.locator("#title")).toHaveText(name);
       await expect(page.locator("#view .list")).not.toHaveCount(0);

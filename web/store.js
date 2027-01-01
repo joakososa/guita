@@ -30,6 +30,7 @@ export const data = {
   budget: null,
   /** What he has to pay and what he paid (docs/specs/credit.md), and his card rules. */
   payments: [],
+  recurring: [],
   rules: null,
   /** The last full download, or null (DWN-03). */
   lastDownload: null,
@@ -200,10 +201,10 @@ export const refresh = () =>
   inTurn(async () => {
     await sendWaiting();
     const since = data.learnedUntil ? `?since=${encodeURIComponent(data.learnedUntil)}` : "";
-    const [categories, cards, learned, budgets, toComplete, dollar, downloads, payments, rules] = await Promise.all(
-      ["categories", "cards", `learned${since}`, "budgets", "expenses?state=to_complete", "dollar", "downloads", "payments", "card-rules"].map((path) => read(`/api/${path}`)),
+    const [categories, cards, learned, budgets, toComplete, dollar, downloads, payments, recurring, rules] = await Promise.all(
+      ["categories", "cards", `learned${since}`, "budgets", "expenses?state=to_complete", "dollar", "downloads", "payments", "recurring", "card-rules"].map((path) => read(`/api/${path}`)),
     );
-    Object.assign(data, { categories, cards, toComplete, dollar, payments, rules, lastDownload: downloads.last });
+    Object.assign(data, { categories, cards, toComplete, dollar, payments, recurring, rules, lastDownload: downloads.last });
     learn(learned);
     await bringMonth(budgets);
     writeLocal(DATA_KEY, data);
@@ -302,15 +303,15 @@ export const change = (id, version, body) =>
   });
 
 /**
- * Adds or changes a category or a card. `current` is how it is now or, if something was taken, the one that has it.
- * @param {"categories" | "cards"} list
+ * Adds or changes a category, a card or a recurring expense. `current` is how it is now or, if something was taken, the one that has it.
+ * @param {"categories" | "cards" | "recurring"} list
  * @returns {Promise<{ ok: boolean, current: any }>}
  */
 export const saveItem = (list, item, body) =>
   inTurn(async () => {
     const saved = await write(list, item, body);
     await bring(list);
-    if (list === "cards" && body.dates) await refreshNumbers(); // its purchases take their place (CRED-11)
+    if (list === "recurring" || body.dates) await refreshNumbers(); // its purchases take their place (CRED-11)
     return saved;
   });
 

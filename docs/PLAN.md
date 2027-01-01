@@ -53,7 +53,7 @@ Goal, not a promise: deliveries 1 and 2 by 2027-01-04, the first payday of the y
 | 16d | The cards inside the budget, on the server and in Mes; the amount written by hand goes away | In review | 16c |
 | 17a | Screens: cards and rules (CRED-02, CRED-07, CRED-11, CRED-12, CRED-18) | In review | 13b, 16d |
 | 17b | The same: what a card purchase does to the budget, and his rules, when loading; what each category has to pay | In review | 17a |
-| 17c | The same: recurring expenses, "Se repite cada mes" and the instalments from before Guita | To do | 17b |
+| 17c | The same: recurring expenses, "Se repite cada mes" and the instalments from before Guita | In review | 17b |
 | 17 | The same: Vence, statement, and "Cobré" with what was not marked. **Delivery 3 in use** | To do | 17c |
 | 18 | Specs and contracts of delivery 4 | To do | 14 |
 | 19 | Debts and splitting an expense | To do | 17, 18 |

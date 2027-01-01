@@ -2,7 +2,7 @@
 // already saved (LOAD-05, MOV-01).
 
 import { tree } from "../rules/categories.js";
-import { paymentsIn, paymentsOf, warningsOf } from "../rules/credit.js";
+import { addMonths, paymentsIn, paymentsOf, warningsOf } from "../rules/credit.js";
 import { valuesOf } from "../rules/draft.js";
 import { groupPaceOf, nameMonth } from "../rules/month.js";
 import { readFigures } from "../rules/phrase.js";
@@ -12,6 +12,7 @@ import * as store from "../store.js";
 import { attempt, closeSheet, hideToast, loadScreen, notice, openSheet, render, show, toast } from "../shell.js";
 import * as downloads from "./downloads.js";
 import { bar, named, orNothing, paidWith, PAYMENTS, row, toPay, unsent } from "./pieces.js";
+import { monthOf } from "./recurring.js";
 
 const EXAMPLES = ["14 mil, pollo con papas, amigos", "zapatillas 3 cuotas de 20 mil", "20 dólares, curso online", "Ayer 9500 taxi, efectivo"];
 /** Where the category came from, when he did not say it (PHR-09). */
@@ -87,6 +88,7 @@ function understood() {
       ${fact("payment", "Forma de pago", payment.method === "card" && !payment.cardId ? "¿Con qué tarjeta?" : paidWith(payment), missing.includes("card"))}
       ${payment.method === "card" && fact("installments", "Cuotas", installments === 1 ? "1 pago" : `${installments}${amount ? ` de ${money(Math.round(amount.cents / installments), currency)}` : ""}`)}
     </div>
+    ${canRepeat(values()) && html`<label class="check"><input type="checkbox" id="repeats" ${draft.changes.repeats && "checked"} /><span>Se repite cada mes<span class="meta">Desde el mes que viene se agrega solo, hasta que lo des de baja.</span></span></label>`}
     ${!missing.includes("debt") && (!draft.expense || payment.method === "card") && effect({ categoryId, pesosCents, payment, date, amount, installments })}
     ${missing.includes("debt") && html`<div class="note"><p>Queda a completar hasta que esté la parte de Deudas. Todavía no suma en el mes.</p></div>`}
     <div class="row">
@@ -95,6 +97,16 @@ function understood() {
     </div>
     ${draft.expense && html`<button class="btn link discard" data-act="discard">Descartar este gasto</button>`}`;
 }
+
+/** Something complete, that he did not buy in instalments (CRED-16). */
+const canRepeat = ({ kind, missing, installments, amount }) => !draft.expense && kind === "expense" && !missing.length && installments === 1 && amount.cents > 0;
+
+/** The same expense every month from the next one on: this one is already loaded. */
+const repeated = ({ detail, categoryId, payment, amount, date }) => ({
+  ...{ detail, categoryId, payment, currency: amount.currency, cents: amount.cents },
+  day: payment.method === "card" ? null : Number(date.slice(8)),
+  fromMonth: addMonths(monthOf(payment, date), 1),
+});
 
 /** How he goes in that category of the month that is open, with this expense already in (BUD-06). */
 function effect(expense) {
@@ -125,7 +137,7 @@ function inCategory(budget, categoryId, more, isUnknown = false) {
 /** When he pays a card purchase, what it takes from this month if it is already in, and what goes against his rules. */
 function withCard({ categoryId, payment, date, amount, pesosCents, installments }) {
   const card = store.cardOf(payment.cardId);
-  const purchase = { id: draft.expense?.id ?? "", detail: null, categoryId, date, amount, pesosCents, payment, installments, fromMonth: draft.expense?.fromMonth ?? null };
+  const purchase = { id: draft.expense?.id ?? "", detail: null, categoryId, date, amount, pesosCents, payment, installments, repeats: !!draft.changes.repeats, fromMonth: draft.expense?.fromMonth ?? null };
   const warnings = store.data.rules ? warningsOf(purchase, { rules: store.data.rules, payments: store.data.payments, dates: card.dates }).map(warning) : [];
   if (!card.dates.length) {
     return html`<div id="effect" class="effect"><p><b class="pill warn">No cuenta todavía: falta cuándo cierra y cuándo vence ${card.name}.</b> Ponelo en Más, Tarjetas y reglas.</p>${warnings}</div>`;
@@ -173,6 +185,13 @@ export function onInput(target) {
   document.querySelector("#rest").hidden = !isEmpty();
 }
 
+export function onChange(target) {
+  if (target.id !== "repeats") return;
+  draft.changes.repeats = target.checked;
+  target.blur();
+  render({ keepScroll: true });
+}
+
 /** Opens a saved expense to complete or change it, and then goes back to `from`. */
 export function open(expense, from = null) {
   draft = { ...empty(), expense, from };
@@ -193,7 +212,7 @@ const correct = (changes) => {
 };
 
 /** This screen, to show it from here. */
-const self = { key, title, view, onInput, get actions() { return actions; } };
+const self = { key, title, view, onInput, onChange, get actions() { return actions; } };
 
 export const actions = {
   example(button) {
@@ -280,6 +299,7 @@ async function save() {
       const { ok, current } = await store.change(id, version, { ...body, ...more });
       if (!ok) return changedElsewhere(current);
       finish(message, saving.undone && (() => undo(saving, id)));
+      await repeat(saving, read);
     });
     return;
   }
@@ -287,8 +307,25 @@ async function save() {
   const { id, kept } = store.add({ phrase: saving.text.trim(), ...body });
   finish(message, () => undo(saving, id));
   if (!kept) notice("El teléfono no tiene lugar para guardar sin conexión. No cierres la app hasta que se envíe.");
-  await attempt(() => store.send());
+  saving.sending = attempt(async () => {
+    try {
+      await store.send();
+    } finally {
+      await repeat(saving, read);
+    }
+  });
+  await saving.sending;
   render({ keepScroll: true });
+}
+
+/** If it could not be, he knows: the expense waits on the phone, but this does not. */
+async function repeat(saved, read) {
+  if (!saved.changes.repeats || !canRepeat(read)) return;
+  try {
+    saved.recurring = (await store.saveItem("recurring", null, repeated(read))).current;
+  } catch {
+    toast("El gasto quedó guardado, pero no que se repite. Agregalo en Más, Gastos recurrentes.");
+  }
 }
 
 function finish(message, onUndo) {
@@ -299,6 +336,8 @@ function finish(message, onUndo) {
 /** The expense does not stay, and the phrase comes back to be corrected (LOAD-06). */
 async function undo(saved, id) {
   await attempt(async () => {
+    await saved.sending;
+    if (saved.recurring) await store.saveItem("recurring", saved.recurring, { untilMonth: addMonths(saved.recurring.fromMonth, -1) });
     const { current } = await store.change(id, saved.undone ? saved.undone.version + 1 : 1, { discarded: true });
     draft = { ...saved, undone: current ?? null };
     render();

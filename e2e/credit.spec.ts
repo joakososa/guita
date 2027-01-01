@@ -313,3 +313,37 @@ test("CRED-04, CRED-05, CRED-06, CRED-12 the statement of a card: its purchases,
   await page.getByLabel("Mes", { exact: true }).selectOption({ index: 5 });
   await expect(payment(page, "dólares")).toContainText("$15.500");
 });
+
+test("BUD-24, CRED-19 at Cobré he says what he had already paid, and the rest goes to the new month", async ({ page, request }) => {
+  // Given a month that started 20 days ago, with a rent, something in dollars and a gym that were due and he did not mark
+  const categoryId = (await (await request.get("/api/categories")).json()).find(({ name }: { name: string }) => name === "Ropa").id;
+  const { id } = await add(request, "budgets", { startedOn: inDays(-20), salaryCents: pesos(1_000_000) });
+  await request.patch(`/api/budgets/${id}`, { data: { version: 1, confirmed: true } });
+  for (const [detail, days, amount, currency] of [["Alquiler", -5, 300_000, "ARS"], ["Servidor", -5, 10, "USD"], ["Gimnasio", -4, 25_000, "ARS"]] as const) {
+    const month = inDays(days).slice(0, 7);
+    const { id: one } = await add(request, "recurring", { categoryId, payment: { method: "account" }, currency, detail, day: Number(inDays(days).slice(8)), fromMonth: month, cents: pesos(amount) });
+    await request.patch(`/api/recurring/${one}`, { data: { version: 1, untilMonth: month } });
+  }
+  await open(page);
+  await page.getByRole("button", { name: "Mes", exact: true }).click();
+  // When he is paid
+  await page.getByRole("button", { name: "Cobré" }).click();
+  await page.getByRole("button", { name: /Mi sueldo/ }).click();
+  await expect(page.locator("#late")).toContainText("¿Ya pagaste alguno de estos?");
+  await expect(page.locator("#late").getByRole("checkbox")).toHaveCount(3);
+  // Then he says that he had paid the rent and the dollars, with what they cost, and not the gym
+  await expect(page.getByLabel(/Pesos que te costaron/)).toBeHidden();
+  await page.getByLabel(/Alquiler/).check();
+  await page.getByLabel(/Servidor/).check();
+  await page.getByLabel("Pesos que te costaron los US$ 10").fill("15.500");
+  await page.getByRole("button", { name: "Armar el mes" }).click();
+  await page.getByRole("button", { name: /^Empezar / }).click();
+  await expect(page.locator("#title")).toHaveText("Mes");
+  // And the new month only has the gym, and the one that ended has the rent
+  await goToDue(page);
+  await expect(payment(page, "Gimnasio")).toContainText("Vencido");
+  await expect(payment(page, "Alquiler")).toHaveCount(0);
+  await page.getByLabel("Mes", { exact: true }).selectOption({ index: 6 });
+  await expect(payment(page, "Alquiler")).toContainText("Pagado el");
+  await expect(payment(page, "Servidor")).toContainText("$15.500");
+});

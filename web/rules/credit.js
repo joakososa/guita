@@ -240,6 +240,23 @@ export const countedIn = (payments, { chargesId, ...span }) =>
 const nextDay = (/** @type {string} */ day, count = 1) => new Date(Date.parse(`${day}T00:00:00Z`) + count * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
 
 /**
+ * What was due before `today` and he did not mark: what "Cobré" asks about (BUD-24).
+ * @template {Payment} T
+ * @param {T[]} payments @param {string} today
+ */
+export const lateOn = (payments, today) => payments.filter((one) => !one.paidOn && countsOn(one, []) < today);
+
+/**
+ * The day of a payment that he says he had already made when a new month starts: when it was due or, if that was before the
+ * month that ends, the last day of that month (BUD-24).
+ * @param {Payment} payment @param {{ from: string | null, startsOn: string }} months the first day of each one
+ */
+export const paidBefore = (payment, { from, startsOn }) => {
+  const day = countsOn(payment, []);
+  return from && day < from ? nextDay(startsOn, -1) : day;
+};
+
+/**
  * How much is due in each of the next months, if he is paid on the same day as the last time (CRED-05).
  * @param {Payment[]} payments
  * @param {{ startedOn: string, months: { startedOn: string }[], today: string, count: number }} now `startedOn` is the last

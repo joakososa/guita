@@ -1,12 +1,14 @@
 // What came in and what he set apart in a month: starting one, adding another income, correcting and undoing (BUD-01, BUD-07,
-// BUD-08, BUD-14, BUD-18). Each one is a sheet over Mes.
+// BUD-08, BUD-14, BUD-18, BUD-24). Each one is a sheet over Mes.
 
+import { lateOn, paidBefore } from "../rules/credit.js";
 import { readFigures } from "../rules/phrase.js";
 import { capital, figures, money, shortDay, today } from "../lib/format.js";
 import { html } from "../lib/html.js";
 import { attempt, closeSheet, notice, openSheet, render, toast } from "../shell.js";
-import { changeBudget, data, draftMonth, openMonth } from "../store.js";
+import { changeBudget, data, draftMonth, openMonth, savePayment } from "../store.js";
 import * as build from "./build.js";
+import { nameOf as paymentName } from "./due.js";
 import { load, nameOf, shown } from "./month.js";
 
 /** Why a month cannot start that day, or null. `startedOn` is when it starts now, if it already exists. */
@@ -52,19 +54,40 @@ const save = (method, path, body, text, undo) =>
     else if (text) toast(text, undo && (() => undo(current)));
   });
 
+/** What was due and he did not mark. For the dollars he says what they cost (CRED-04). */
+const latePayments = (late) => html`<fieldset id="late">
+  <legend>¿Ya pagaste alguno de estos?</legend>
+  <p class="meta">Los que marques quedan en ${openMonth() ? nameOf(openMonth()) : "el mes que termina"}. Los demás pasan al mes nuevo.</p>
+  ${late.map(
+    (one, index) => html`<label class="check"><input type="checkbox" name="paid" value="${index}" /><span>${paymentName(one)}, ${money(one.pesosCents)}<span class="meta">${one.dueOn ? `Vencía el ${shortDay(one.dueOn)}` : "Sin fecha"}</span></span></label>
+      ${one.currency === "USD" && amount(`Pesos que te costaron los ${money(one.cents, "USD")}`, `cost-${index}`, one.pesosCents)}`,
+  )}
+</fieldset>`;
+
 /** The salary of the last month is already there (BUD-01), and the day is today (BUD-07). */
-const newMonth = () =>
-  openSheet(html`<h2>Cobré</h2>${amount("¿Cuánto cobraste?", "salary", openMonth()?.salaryCents)}${dayField(today())}${buttons("Armar el mes")}`, (text, form) => {
+function newMonth() {
+  const late = lateOn(data.payments, today());
+  const from = openMonth()?.startedOn ?? null;
+  openSheet(html`<h2>Cobré</h2>${amount("¿Cuánto cobraste?", "salary", openMonth()?.salaryCents)}${dayField(today())}${late.length > 0 && latePayments(late)}${buttons("Armar el mes")}`, (text, form) => {
     const salaryCents = readFigures(text);
     if (!salaryCents) return "Poné cuánto cobraste.";
     const wrong = wrongDay(form.get("day"));
     if (wrong) return wrong;
+    const startedOn = form.get("day");
+    const paid = form.getAll("paid").map((index) => ({ ...late[index], cost: late[index].currency === "USD" ? readFigures(form.get(`cost-${index}`)) : null }));
+    if (paid.some(({ currency, cost }) => currency === "USD" && !cost)) return "Poné cuántos pesos te costaron los dólares.";
     attempt(async () => {
-      const { current } = await changeBudget("POST", "/api/budgets", { id: crypto.randomUUID(), startedOn: form.get("day"), salaryCents });
+      // First, because what is left of the month that ends depends on them.
+      for (const one of paid) {
+        const { cardId, recurringId, month, currency, cost } = one;
+        await savePayment("POST", "/api/payments", { id: crypto.randomUUID(), cardId, recurringId, month, currency, paidOn: paidBefore(one, { from, startsOn: startedOn }), pesosCents: cost });
+      }
+      const { current } = await changeBudget("POST", "/api/budgets", { id: crypto.randomUUID(), startedOn, salaryCents });
       build.open(current.id, current);
     });
     return null;
   });
+}
 
 function income(one = null) {
   const { id: budgetId } = shown();

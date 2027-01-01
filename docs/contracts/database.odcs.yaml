@@ -724,7 +724,7 @@ schema:
         logicalType: integer
         required: true
         description: >-
-          What he pays of cards this month, written by hand until delivery 3 (BUD-13).
+          Not used since delivery 3, always 0: the cards are calculated (BUD-20).
         customProperties:
           - property: default
             value: "0"

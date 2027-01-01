@@ -1,5 +1,5 @@
 // What came in and what he set apart in a month: starting one, adding another income, correcting and undoing (BUD-01, BUD-07,
-// BUD-08, BUD-13, BUD-14, BUD-18). Each one is a sheet over Mes.
+// BUD-08, BUD-14, BUD-18). Each one is a sheet over Mes.
 
 import { readFigures } from "../rules/phrase.js";
 import { capital, figures, money, shortDay, today } from "../lib/format.js";
@@ -26,12 +26,12 @@ const wordsOf = ({ kind, detail }) => detail ?? (kind === "left_over" ? "Lo que 
 const rowOf = (act, id, name, about, cents) =>
   html`<li><button class="item" data-act="${act}" data-id="${id}"><span>${name}${about && html`<span class="meta">${about}</span>`}</span><b class="num">${money(cents)}</b></button></li>`;
 
-export const incomes = ({ startedOn, endsOn, salaryCents, incomes: others, cardsCents, savingsCents }) => html`<h2 class="sec">Lo que cobraste y apartaste</h2>
+export const incomes = ({ startedOn, endsOn, salaryCents, incomes: others, cardsDueCents, savingsCents }) => html`<h2 class="sec">Lo que cobraste y apartaste</h2>
   <ul class="list" id="incomes">
     ${rowOf("editMonth", null, "Sueldo", `Cobrado el ${shortDay(startedOn)}`, salaryCents)}
     ${others.map((one) => rowOf("income", one.id, wordsOf(one), `El ${shortDay(one.date)}`, one.cents))}
-    ${rowOf("editMonth", null, "Tarjetas", "El total de los resúmenes que pagás este mes", cardsCents)}
     ${rowOf("editMonth", null, "Ahorro", "No es un gasto", savingsCents)}
+    ${cardsDueCents > 0 && html`<li class="item"><span>Tarjetas<span class="meta">Ya está adentro de tus categorías</span></span><b class="num">${money(cardsDueCents)}</b></li>`}
   </ul>
   ${!endsOn && draftMonth() && html`<button class="btn wide" data-act="addIncome">Sumar otro ingreso</button>`}`;
 
@@ -94,7 +94,7 @@ function editMonth() {
   const canUndo = !month.endsOn && !draftMonth();
   openSheet(
     html`<h2>${capital(nameOf(month))}</h2>
-      ${amount("¿Cuánto cobraste?", "salary", month.salaryCents)}${dayField(month.startedOn)}${amount("Tarjetas", "cards", month.cardsCents)}${amount("Ahorro", "savings", month.savingsCents)}
+      ${amount("¿Cuánto cobraste?", "salary", month.salaryCents)}${dayField(month.startedOn)}${amount("Ahorro", "savings", month.savingsCents)}
       ${canUndo && html`<button type="button" class="btn link discard" data-act="undoMonth">Deshacer este Cobré</button>`}
       ${buttons("Guardar")}`,
     (text, form) => {
@@ -104,7 +104,7 @@ function editMonth() {
       const wrong = startedOn !== month.startedOn && wrongDay(startedOn, month.startedOn);
       if (wrong) return wrong;
       const centsOf = (name) => readFigures(form.get(name)) ?? 0;
-      save("PATCH", `/api/budgets/${month.id}`, { version: month.version, salaryCents, startedOn, cardsCents: centsOf("cards"), savingsCents: centsOf("savings") });
+      save("PATCH", `/api/budgets/${month.id}`, { version: month.version, salaryCents, startedOn, savingsCents: centsOf("savings") });
       return null;
     },
   );

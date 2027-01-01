@@ -155,27 +155,27 @@ describe("Building the budget", () => {
     expect(previous([plan("citas", 50_000), adjust("citas", 95_000)], [spend("citas", 90_000)])).toBe(pesos(90_000));
   });
 
-  const month = { salaryCents: pesos(1_000_000), incomes: [], cardsCents: pesos(150_000), savingsCents: pesos(200_000) };
+  const month = { salaryCents: pesos(1_000_000), incomes: [], savingsCents: pesos(200_000) };
 
   it("BUD-03, BUD-14 what is left to share out is the example of the spec", () => {
     const all = lines([plan("citas", 60_000), plan("amigos", 40_000), plan("super", 240_000)], []);
-    expect(leftToShare({ ...month, cardsCents: null }, all)).toBe(pesos(460_000));
+    expect(leftToShare(month, all)).toBe(pesos(460_000));
   });
 
   it("BUD-03 it goes below zero when he plans more than he has", () => {
-    expect(leftToShare(month, lines([plan("super", 650_000)], []))).toBe(0);
-    expect(leftToShare(month, lines([plan("super", 650_001)], []))).toBe(pesos(-1));
+    expect(leftToShare(month, lines([plan("super", 800_000)], []))).toBe(0);
+    expect(leftToShare(month, lines([plan("super", 800_001)], []))).toBe(pesos(-1));
   });
 
   it("BUD-18 another income raises what is left to share out", () => {
     const bonus = { ...month, incomes: [{ cents: pesos(500_000) }], savingsCents: pesos(500_000) };
-    expect(leftToShare(bonus, lines([plan("super", 300_000)], []))).toBe(pesos(550_000));
+    expect(leftToShare(bonus, lines([plan("super", 300_000)], []))).toBe(pesos(700_000));
   });
 
   it("BUD-19 what was left of a month is what came in minus what went out, whatever he had planned", () => {
     // Given a month with a bonus, where he planned more than he spent
     const all = lines([plan("super", 640_000)], [spend("super", 600_000), spend(null, 10_000), spend("citas", 80_000, "card")]);
-    expect(leftOver({ ...month, incomes: [{ cents: pesos(500_000) }] }, all)).toBe(pesos(540_000));
+    expect(leftOver({ ...month, incomes: [{ cents: pesos(500_000) }] }, all)).toBe(pesos(690_000));
   });
 });
 
@@ -365,12 +365,11 @@ describe("Cards and recurring expenses inside the budget", () => {
     expect(suggestionOf(line(lines([], []), "super"), 0)).toBeNull();
   });
 
-  it("BUD-20 the cards the app calculates are not subtracted apart", () => {
+  it("BUD-20 the cards are not subtracted apart", () => {
     // Given $1.000.000 and Salidas at $100.000, with $30.000 of them on a card
     const all = withPayments([plan("amigos", 100_000)], [], [pay("amigos", 30_000, false)]);
     const money = { salaryCents: pesos(1_000_000), incomes: [], savingsCents: 0 };
-    // When it is shared out. Then $900.000 are left; an amount apart would be subtracted
-    expect(leftToShare({ ...money, cardsCents: null }, all)).toBe(pesos(900_000));
-    expect(leftToShare({ ...money, cardsCents: pesos(30_000) }, all)).toBe(pesos(870_000));
+    // When it is shared out. Then $900.000 are left
+    expect(leftToShare(money, all)).toBe(pesos(900_000));
   });
 });

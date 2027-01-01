@@ -48,19 +48,18 @@ test("BUD-01, BUD-03, BUD-11 the first month: he says how much he was paid, buil
   await page.getByRole("button", { name: "Cobré" }).click();
   await page.getByLabel("¿Cuánto cobraste?").fill("1.000.000");
   await page.getByRole("button", { name: "Armar el mes" }).click();
-  await write(page, "Tarjetas", "150.000");
   await write(page, "Ahorro", "200.000");
   await write(page, "Citas", "60.000");
   await write(page, "Amigos", "40.000");
   await write(page, "Súper", "240.000");
-  // Then the category is the sum, and what is left is $310.000
+  // Then the category is the sum, and what is left is $460.000
   await expect(page.locator("[data-sum]", { hasText: "Salidas" })).toContainText("$100.000");
-  await expect(page.locator("#foot")).toContainText("$310.000");
+  await expect(page.locator("#foot")).toContainText("$460.000");
   await page.getByRole("button", { name: /^Empezar / }).click();
   // And when it starts, Mes shows what he planned
   await expect(page.locator("#title")).toHaveText("Mes");
   await expect(group(page, "Salidas")).toContainText("$0 de $100.000");
-  await expect(page.locator(".hero")).toContainText("$310.000 sin repartir");
+  await expect(page.locator(".hero")).toContainText("$460.000 sin repartir");
 });
 
 test("BUD-03 below zero it says how much to cut and does not start, and nothing is lost", async ({ page }) => {
@@ -132,7 +131,7 @@ test("BUD-07, BUD-08 while he builds it he can correct the day, and leave it", a
 
 test("VIEW-04, BUD-05 each category has its bar, how much is left and where it should be today", async ({ page, request }) => {
   // Given a month in its 10th day: Súper is fast, Salidas went over, and there is something without an estimate
-  await givenMonth(request, 9, [[ids.market, 300_000], [ids.dates, 20_000]], { savingsCents: pesos(200_000), cardsCents: pesos(50_000) });
+  await givenMonth(request, 9, [[ids.market, 300_000], [ids.dates, 20_000]], { savingsCents: pesos(200_000) });
   await spend(request, ids.market, 200_000, 3);
   await spend(request, ids.dates, 25_000, 3);
   await spend(request, ids.friends, 5_000, 3);
@@ -141,15 +140,52 @@ test("VIEW-04, BUD-05 each category has its bar, how much is left and where it s
   await goToMonth(page);
   // Then at the top there is what he spent of what he planned
   await expect(page.locator(".hero .big")).toHaveText("$230.000");
-  for (const text of ["usados de $320.000", "Quedan $90.000", "$1.000.000 cobré", "$200.000 al ahorro", "$50.000 en tarjetas", "$430.000 sin repartir"]) await expect(page.locator(".hero")).toContainText(text);
+  for (const text of ["usados de $320.000", "Quedan $90.000", "$1.000.000 cobré", "$200.000 al ahorro", "$0 en tarjetas", "$480.000 sin repartir"]) await expect(page.locator(".hero")).toContainText(text);
   // And each category says how it goes, with a text besides the bar
   await expect(group(page, "Súper")).toContainText("quedan $100.000");
   await expect(group(page, "Súper")).toContainText("vas rápido");
   await expect(group(page, "Súper")).toContainText("$200.000 de $300.000");
   await expect(group(page, "Salidas")).toContainText("te pasaste $10.000");
   await expect(group(page, "Súper").locator(".bar u")).toBeVisible();
-  // BUD-17: what went to the card is said, and does not add up
-  await expect(page.locator("#view")).toContainText("Lo que pagaste con tarjeta no cuenta todavía");
+  // And above them it says what each part of a bar is, only of the parts that are there
+  await expect(page.locator("#key li")).toHaveText(["lo que gastaste", "lo que te queda", "lo que te pasaste", "donde deberías ir hoy"]);
+  // BUD-17: what went to the card does not add up yet, and it says when it will
+  await expect(page.locator("#view")).toContainText("Lo que comprás con tarjeta cuenta en el mes en que lo pagás");
+});
+
+/** A purchase whose statement, in 2 instalments, was already due: he has to pay the first ones now. */
+async function givenCardPurchase(request: APIRequestContext, categoryId: string, amount: number) {
+  const day = ago(70);
+  const { id: cardId } = await ok(request.post("/api/cards", { data: { name: "Azul", dates: { from: day.slice(0, 7), closingDay: 25, dueDay: 5 } } }));
+  await spend(request, categoryId, amount, 70, { detail: "Zapatillas", payment: { method: "card", cardId } });
+}
+
+test("BUD-20, BUD-21, BUD-22 what he has to pay with the card is inside each category, apart from what he spent", async ({ page, request }) => {
+  // Given $30.000 of a card to pay, and that he is building his first month
+  await givenCardPurchase(request, ids.friends, 30_000);
+  await ok(request.post("/api/budgets", { data: { startedOn: ago(9), salaryCents: pesos(1_000_000) } }));
+  await open(page);
+  await goToMonth(page);
+  await page.getByRole("button", { name: /^Seguir armando/ }).click();
+  // Then it is already suggested, and it says how much he pays of cards without subtracting it again
+  await expect(page.getByLabel("Amigos", { exact: true })).toHaveValue("30.000");
+  await expect(page.locator("#lines .item", { hasText: "Amigos" })).toContainText("a pagar $30.000");
+  await expect(page.locator("#cards")).toContainText("$30.000");
+  await expect(page.locator("#foot")).toContainText("$970.000");
+  // When he estimates $100.000 and starts it, and spends $10.000 more
+  await write(page, "Amigos", "100.000");
+  await page.getByRole("button", { name: /^Empezar / }).click();
+  await expect(page.locator("#title")).toHaveText("Mes");
+  await spend(request, ids.friends, 10_000, 1);
+  await page.reload();
+  await goToMonth(page);
+  // Then the two are apart, and what is left has both subtracted
+  await expect(group(page, "Salidas")).toContainText("quedan $60.000");
+  await expect(group(page, "Salidas")).toContainText("$10.000 de $100.000, y $30.000 a pagar");
+  await expect(page.locator("#key li")).toHaveText(["lo que gastaste", "lo que falta pagar", "lo que te queda", "donde deberías ir hoy"]);
+  await expect(page.locator(".hero")).toContainText("usados de $100.000, y $30.000 a pagar");
+  await expect(page.locator(".hero")).toContainText("$30.000 en tarjetas");
+  await expect(page.locator("#incomes")).toContainText("Ya está adentro de tus categorías");
 });
 
 test("BUD-05 without connection it shows the last month it knew", async ({ page, request, context }) => {

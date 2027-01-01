@@ -50,7 +50,7 @@ Goal, not a promise: deliveries 1 and 2 by 2027-01-04, the first payday of the y
 | 16 | Database and API: dates and owner of the cards (ADR-0024) | In review (#30) | 12, 14 |
 | 16b | The same: recurring expenses, and the instalments from before Guita (CRED-14) | In review | 16 |
 | 16c | The same: payments, taxes and charges, and his rules | In review | 15b, 16b |
-| 16d | The cards inside the budget, on the server and in Mes; the amount written by hand goes away | To do | 16c |
+| 16d | The cards inside the budget, on the server and in Mes; the amount written by hand goes away | In review | 16c |
 | 17 | Screens: Vence, statement, cards and rules, recurring, "Cobré" with what was not marked. **Delivery 3 in use** | To do | 13b, 16d |
 | 18 | Specs and contracts of delivery 4 | To do | 14 |
 | 19 | Debts and splitting an expense | To do | 17, 18 |

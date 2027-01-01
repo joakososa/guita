@@ -127,24 +127,24 @@ describe("Building a month", () => {
     expect(log.results.map(({ operation }) => operation)).toEqual(["create", "update"]);
   });
 
-  it("BUD-03, BUD-13, BUD-14 the example of the spec leaves $310.000, and below zero it does not start", async () => {
-    // Given the cards, the savings and the estimates of the example
-    let january = await ok(paid("2027-01-04", { cardsCents: pesos(150_000), savingsCents: pesos(200_000) }));
+  it("BUD-03, BUD-14 the example of the spec leaves $460.000, and below zero it does not start", async () => {
+    // Given the savings and the estimates of the example
+    let january = await ok(paid("2027-01-04", { savingsCents: pesos(200_000) }));
     await ok(put(january, dates, 100_000));
     january = await ok(put(january, market, 240_000));
-    expect(january.leftToShareCents).toBe(pesos(310_000));
+    expect(january.leftToShareCents).toBe(pesos(460_000));
     // When he plans one peso more than what he has
-    january = await ok(put(january, market, 550_001));
+    january = await ok(put(january, market, 700_001));
     // Then it does not start and nothing is lost; with zero it does
     expect((await change(january, { confirmed: true })).status).toBe(400);
     expect(await now(january)).toMatchObject({ confirmedAt: null, leftToShareCents: pesos(-1) });
-    january = await ok(put(january, market, 550_000));
+    january = await ok(put(january, market, 700_000));
     expect(await ok(change(january, { confirmed: true }))).toMatchObject({ leftToShareCents: 0, confirmedAt: expect.any(String) });
   });
 
   it("BUD-03 the same change that starts it can leave it below zero, and then it does not start either", async () => {
     const january = await ok(paid("2027-01-04"));
-    expect((await change(january, { confirmed: true, cardsCents: pesos(1_000_001) })).status).toBe(400);
+    expect((await change(january, { confirmed: true, savingsCents: pesos(1_000_001) })).status).toBe(400);
     expect((await now(january)).confirmedAt).toBeNull();
   });
 
@@ -163,7 +163,7 @@ describe("Building a month", () => {
   it.each([
     ["without a salary", { salaryCents: undefined }],
     ["with a salary below zero", { salaryCents: -1 }],
-    ["with half a cent", { cardsCents: 0.5 }],
+    ["with half a cent", { savingsCents: 0.5 }],
     ["with a day that does not exist", { startedOn: "2027-02-30" }],
     ["with an id that is not one", { id: "enero" }],
   ])("BUD-01 a month %s is refused", async (_, wrong) => {
@@ -250,9 +250,9 @@ describe("During the month", () => {
   it("BUD-03 an adjustment can leave it below zero, and the amounts of the month can be corrected", async () => {
     // Given a month already started
     const january = await started("2027-01-04", [[market, 900_000]]);
-    // When he adjusts over what he has, and corrects the cards (BUD-13)
+    // When he adjusts over what he has, and corrects the savings
     expect((await ok(put(january, market, 1_100_000))).leftToShareCents).toBe(pesos(-100_000));
-    expect((await ok(change(january, { cardsCents: pesos(50_000) }))).leftToShareCents).toBe(pesos(-150_000));
+    expect((await ok(change(january, { savingsCents: pesos(50_000) }))).leftToShareCents).toBe(pesos(-150_000));
   });
 
   it("BUD-04 sending an adjustment again does not repeat it", async () => {
@@ -276,7 +276,7 @@ describe("During the month", () => {
     expect(line((await now(january)).lines, market)).toMatchObject({ spent: pesos(1_000), available: pesos(99_000) });
   });
 
-  it("BUD-13, VIEW-07 a month that ended keeps its plan, and its expenses can still be corrected", async () => {
+  it("VIEW-07 a month that ended keeps its plan, and its expenses can still be corrected", async () => {
     // Given January ended
     const january = await started("2027-01-04", [[market, 100_000]]);
     const expense = await spend(market, 30_000, "2027-01-10");
@@ -315,7 +315,7 @@ describe("Safety", () => {
 
   it("ADR-0006 every change is recorded, and undoing is a delete that keeps the row", async () => {
     const january = await ok(paid("2027-01-04"));
-    await ok(change(await ok(change(january, { cardsCents: 5 })), { discarded: true }));
+    await ok(change(await ok(change(january, { savingsCents: 5 })), { discarded: true }));
     const { results } = await env.DB.prepare("SELECT operation FROM audit_log WHERE entity_id = ? ORDER BY id").bind(january.id).all<{ operation: string }>();
     expect(results.map(({ operation }) => operation)).toEqual(["create", "update", "delete"]);
     // And an undone month takes no estimates
@@ -326,7 +326,7 @@ describe("Safety", () => {
     const january = await ok(paid("2027-01-04"));
     const other = await newPerson();
     expect((await other.call("GET", `/api/budgets/${january.id}`)).status).toBe(404);
-    expect((await other.call("PATCH", `/api/budgets/${january.id}`, { version: 1, cardsCents: 1 })).status).toBe(404);
+    expect((await other.call("PATCH", `/api/budgets/${january.id}`, { version: 1, savingsCents: 1 })).status).toBe(404);
     expect((await other.call("POST", `/api/budgets/${january.id}/estimates`, { categoryId: dates, cents: 1 })).status).toBe(404);
     expect((await other.call("GET", "/api/budgets")).body).toEqual([]);
     const his = (await other.call("POST", "/api/budgets", { startedOn: "2027-01-04", salaryCents: 1 })).body;

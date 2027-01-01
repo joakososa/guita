@@ -8,7 +8,7 @@ import { attempt, openSheet, render, show, toast } from "../shell.js";
 import { categoryOf, changeBudget, data, saveItem } from "../store.js";
 import * as loadView from "./load.js";
 import * as month from "./month.js";
-import { bar, figure, lineRow, notOnPhone, orNothing, row } from "./pieces.js";
+import { bar, figure, lineRow, notOnPhone, orNothing, row, toPay } from "./pieces.js";
 
 export const key = "category";
 export const tab = "month";
@@ -33,17 +33,17 @@ export function view() {
   const group = groupOf();
   if (!group) return month.shown() ? html`<p>Este mes no tiene nada acá.</p>` : notOnPhone("Los datos de ese mes");
   const { startedOn, endsOn } = month.shown();
-  const { spent, original, adjusted, available, inside } = group;
+  const { spent, committed, original, adjusted, available, inside } = group;
   const pace = endsOn ? { expected: null, fast: false } : groupPaceOf(group, { startedOn, today: today(), categories: data.categories });
   return html`<div class="hero">
       <div class="big">${money(spent)}</div>
-      <span class="meta">${adjusted === null ? "gastados, sin un estimado" : `gastados de ${money(adjusted)}`}.</span>
+      <span class="meta">${adjusted === null ? "gastados, sin un estimado" : `gastados de ${money(adjusted)}`}${toPay(committed)}.</span>
       ${adjusted !== null && html`<div class="figures">
         ${available < 0 ? figure(-available, "de más") : figure(available, endsOn ? "sobraron" : "quedan")}
         ${original !== adjusted && (original === null ? html`<div>No estaba en el plan original</div>` : figure(original, "plan original"))}
       </div>`}
     </div>
-    ${bar({ color: categoryOf(id)?.color, spent, plan: adjusted, at: pace.expected })}
+    ${bar({ color: categoryOf(id)?.color, spent, committed, plan: adjusted, at: pace.expected })}
     ${pace.expected !== null && html`<p class="meta">Para hoy deberías ir por <b class="num">${money(Math.round(pace.expected / 100) * 100)}</b>.${pace.fast && available >= 0 && html` <b class="pill warn">Vas rápido.</b>`}</p>`}
     ${inside.length ? insideOf(inside, !endsOn && startedOn) : !endsOn && own(group)}
     ${expenses()}`;

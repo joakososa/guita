@@ -1,12 +1,15 @@
 // His months and what he estimates in each one (docs/specs/budget.md, ADR-0023). The numbers come from
 // web/rules/month.js; here is what is saved and what is refused.
 
-import { leftOver, leftToShare, linesOf, suggestionOf } from "../web/rules/month.js";
+import { countedIn } from "../web/rules/credit.js";
+import { lastDay, leftOver, leftToShare, linesOf, suggestionOf } from "../web/rules/month.js";
 import { auditIfChanged } from "./core/audit";
 import { CENTS_MAX, isDay, listExpenses } from "./expenses";
 import { incomesOf, type Income } from "./incomes";
 import { categories } from "./lists";
+import { listPayments, type Payment } from "./payments";
 import { conflict, idFrom, invalid, notFound, type Result } from "./result";
+import { today } from "./today";
 import type { Session } from "./users";
 
 const REASON_MAX = 200;
@@ -16,7 +19,6 @@ interface Saved {
   id: string;
   startedOn: string;
   salaryCents: number;
-  cardsCents: number;
   savingsCents: number;
   /** Null while it is a draft. */
   confirmedAt: string | null;
@@ -32,6 +34,8 @@ type Summary = Saved & { endsOn: string | null };
 type Groups = ReturnType<typeof linesOf>;
 export type Budget = Summary & {
   incomes: Income[];
+  /** What it counts of the cards, paid or not. It is already inside the lines (BUD-20). */
+  cardsDueCents: number;
   leftToShareCents: number;
   leftOverCents: number;
   /** What was left of the previous month until this one starts, for him to add it or not (BUD-19). */
@@ -54,7 +58,6 @@ interface Row {
   id: string;
   started_on: string;
   salary_cents: number;
-  cards_cents: number;
   savings_cents: number;
   confirmed_at: string | null;
   created_at: string;
@@ -79,7 +82,6 @@ const fromRow = (row: Row): Saved => ({
   id: row.id,
   startedOn: row.started_on,
   salaryCents: row.salary_cents,
-  cardsCents: row.cards_cents,
   savingsCents: row.savings_cents,
   confirmedAt: row.confirmed_at,
   createdAt: row.created_at,
@@ -129,15 +131,37 @@ async function estimatesOf({ db, userId }: Session, budgetId: string): Promise<E
   return results.map(estimateFrom);
 }
 
-/** What was planned and spent in each category from the day a month started. */
-async function linesFrom(session: Session, one: Saved, to: string | null): Promise<Groups> {
+interface Numbers {
+  lines: Groups;
+  cardsDueCents: number;
+}
+
+/**
+ * What was planned, spent and has to be paid in each category from the day a month started. `months` are the ones that had
+ * started by then: what is not paid goes to the last one (CRED-19).
+ */
+async function numbersFrom(session: Session, one: Saved, to: string | null, payments: Payment[], months: Saved[]): Promise<Numbers> {
   const [itsCategories, estimates, expenses] = await Promise.all([
     categories.list(session),
     estimatesOf(session, one.id),
     listExpenses(session, { from: one.startedOn, to: to ?? undefined }),
   ]);
-  return linesOf({ categories: itsCategories, estimates, expenses });
+  const month = {
+    from: one.startedOn,
+    to: to ?? lastDay(one.startedOn, today()),
+    months,
+    chargesId: itsCategories.find(({ role }) => role === "card_charges")?.id ?? null,
+  };
+  const ofCards = countedIn(payments.filter(({ cardId }) => cardId), month);
+  return {
+    lines: linesOf({ categories: itsCategories, estimates, expenses, payments: countedIn(payments, month) }),
+    cardsDueCents: ofCards.reduce((total, { pesosCents }) => total + pesosCents, 0),
+  };
 }
+
+/** The ones that had started when he looks at one of them, or builds it. */
+const startedWith = (all: Saved[], one: Saved) => [...all.filter(({ confirmedAt, id }) => confirmedAt && id !== one.id), one];
+
 
 /** The month before one that starts that day. A draft is not before anything. */
 const previousOf = (all: Saved[], startedOn: string) => all.find((one) => one.confirmedAt && one.startedOn < startedOn);
@@ -147,10 +171,12 @@ async function withNumbers(session: Session, one: Saved): Promise<Budget> {
   const all = await listBudgets(session);
   const endsOn = all.find(({ id }) => id === one.id)?.endsOn ?? null;
   const previous = previousOf(all, one.startedOn);
-  const [lines, incomes, previousLines, previousIncomes] = await Promise.all([
-    linesFrom(session, one, endsOn),
+  const payments = await listPayments(session);
+  const months = startedWith(all, one);
+  const [{ lines, cardsDueCents }, incomes, before, previousIncomes] = await Promise.all([
+    numbersFrom(session, one, endsOn, payments, months),
     incomesOf(session, one.id),
-    previous ? linesFrom(session, previous, dayBefore(one.startedOn)) : null,
+    previous ? numbersFrom(session, previous, dayBefore(one.startedOn), payments, months) : null,
     previous ? incomesOf(session, previous.id) : [],
   ]);
   const money = { ...one, incomes };
@@ -158,11 +184,12 @@ async function withNumbers(session: Session, one: Saved): Promise<Budget> {
     ...one,
     endsOn,
     incomes,
+    cardsDueCents,
     leftToShareCents: leftToShare(money, lines),
     leftOverCents: leftOver(money, lines),
-    previousLeftOverCents: previous && previousLines ? leftOver({ ...previous, incomes: previousIncomes }, previousLines) : null,
+    previousLeftOverCents: previous && before ? leftOver({ ...previous, incomes: previousIncomes }, before.lines) : null,
     lines,
-    previousLines,
+    previousLines: before?.lines ?? null,
   };
 }
 
@@ -176,7 +203,7 @@ export async function createBudget(session: Session, input: Input): Promise<Resu
   const id = idFrom(input.id);
   if (!id) return invalid("id must be a UUID");
   const now = new Date().toISOString();
-  const data = readData(input, { startedOn: "", salaryCents: -1, cardsCents: 0, savingsCents: 0 });
+  const data = readData(input, { startedOn: "", salaryCents: -1, savingsCents: 0 });
   if (!data.ok) return data;
 
   const existing = await find(session, id);
@@ -202,22 +229,31 @@ export async function createBudget(session: Session, input: Input): Promise<Resu
   return first ? conflict(await withNumbers(session, first)) : invalid("id is already in use");
 }
 
-/** One estimate per category or sub-category in use that has something to suggest. */
+/** One estimate per category or sub-category in use that has something to suggest, at least what it has to pay (BUD-21). */
 async function suggestions(session: Session, one: Saved, all: Saved[]): Promise<Estimate[]> {
   const previous = previousOf(all, one.startedOn);
-  if (!previous) return [];
-  const [groups, itsCategories] = await Promise.all([linesFrom(session, previous, dayBefore(one.startedOn)), categories.list(session)]);
-  const inUse = new Set(itsCategories.filter(({ archivedAt }) => !archivedAt).map(({ id }) => id));
-  return groups
-    .flatMap((group) => (group.inside.length ? group.inside : [group]))
-    .flatMap((line) => {
-      const cents = suggestionOf(line);
-      if (cents === null || !line.categoryId || !inUse.has(line.categoryId)) return [];
-      return [{ id: crypto.randomUUID(), budgetId: one.id, categoryId: line.categoryId, cents, planned: true, ongoing: false, reason: null }];
+  const payments = await listPayments(session);
+  const months = startedWith(all, one);
+  const [its, before, itsCategories] = await Promise.all([
+    numbersFrom(session, one, null, payments, months),
+    previous ? numbersFrom(session, previous, dayBefore(one.startedOn), payments, months) : null,
+    categories.list(session),
+  ]);
+  const [now, past] = [its.lines, before?.lines ?? []].map((groups) => {
+    const lines = groups.flatMap((group) => (group.inside.length ? group.inside : [group]));
+    return new Map(lines.map((line) => [line.categoryId, line]));
+  }) as [Map<string | null, Groups[number]["inside"][number]>, Map<string | null, Groups[number]["inside"][number]>];
+  return itsCategories
+    .filter(({ archivedAt }) => !archivedAt)
+    .flatMap(({ id: categoryId }) => {
+      const { committed = 0, fixed = 0 } = now.get(categoryId) ?? {};
+      const cents = suggestionOf(past.get(categoryId) ?? { ongoing: null, spent: 0, adjusted: null }, committed + fixed);
+      if (cents === null) return [];
+      return [{ id: crypto.randomUUID(), budgetId: one.id, categoryId, cents, planned: true, ongoing: false, reason: null }];
     });
 }
 
-const CHANGEABLE = ["startedOn", "salaryCents", "cardsCents", "savingsCents", "confirmed", "discarded"];
+const CHANGEABLE = ["startedOn", "salaryCents", "savingsCents", "confirmed", "discarded"];
 
 /** Corrects a month, starts it (BUD-03) or undoes it (BUD-08). */
 export async function updateBudget(session: Session, id: string, input: Input): Promise<Result<Budget>> {
@@ -339,7 +375,6 @@ function addition({ db, userId, actor }: Session, estimate: Estimate, now: strin
 const toColumns = (one: Saved) => ({
   started_on: one.startedOn,
   salary_cents: one.salaryCents,
-  cards_cents: one.cardsCents,
   savings_cents: one.savingsCents,
   confirmed_at: one.confirmedAt,
   updated_at: one.updatedAt,
@@ -348,14 +383,14 @@ const toColumns = (one: Saved) => ({
 
 // ---------- checking what arrives ----------
 
-type Data = Pick<Saved, "startedOn" | "salaryCents" | "cardsCents" | "savingsCents">;
+type Data = Pick<Saved, "startedOn" | "salaryCents" | "savingsCents">;
 
 /** `base` with what was sent on top, or what is wrong with it. */
 function readData(input: Input, base: Data): { ok: true; value: Data } | ReturnType<typeof invalid> {
-  const { startedOn = base.startedOn, salaryCents = base.salaryCents, cardsCents = base.cardsCents, savingsCents = base.savingsCents } = input;
+  const { startedOn = base.startedOn, salaryCents = base.salaryCents, savingsCents = base.savingsCents } = input;
   if (!isDay(startedOn)) return invalid("startedOn must be a real day, like 2027-01-04");
-  if (!isCents(salaryCents) || !isCents(cardsCents) || !isCents(savingsCents)) return invalid("salaryCents, cardsCents and savingsCents must be integers, 0 or more");
-  return { ok: true, value: { startedOn, salaryCents, cardsCents, savingsCents } };
+  if (!isCents(salaryCents) || !isCents(savingsCents)) return invalid("salaryCents and savingsCents must be integers, 0 or more");
+  return { ok: true, value: { startedOn, salaryCents, savingsCents } };
 }
 
 const isCents = (value: unknown): value is number => Number.isInteger(value) && (value as number) >= 0 && (value as number) <= CENTS_MAX;

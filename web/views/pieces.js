@@ -19,27 +19,31 @@ export const named = (category) => {
   const parent = categoryOf(category?.parentId);
   return html`<span class="cat">${dot(category)}<span>${parent && html`<span class="meta">${parent.name} ›</span> `}${category?.name}</span></span>`;
 };
-/** What was spent of what was planned, in red what went over, and a line where it should be (docs/design.md). The text next to
- * it says the same. */
-export function bar({ color, spent, plan = null, at = null, max = Math.max(spent, plan ?? 0, at ?? 0, 1) }) {
+/** What was spent of what was planned, striped what he still has to pay, in red what goes over, and a line where it should be
+ * (docs/design.md). The text next to it says the same. */
+export function bar({ color, spent, committed = 0, plan = null, at = null, max = Math.max(spent + committed, plan ?? 0, at ?? 0, 1) }) {
   const part = (cents) => `${(Math.max(0, cents) / max) * 100}%`;
-  const inside = plan === null ? spent : Math.min(spent, plan);
-  return html`<span class="bar" style="--c:${color ?? "#8a8d91"}" aria-hidden="true"><i class="${inside === max && "full"}" style="width:${part(inside)}"></i>${
-    spent > inside && html`<i class="over" style="left:${part(inside)};width:${part(spent - inside)}"></i>`
-  }${at !== null && html`<u style="left:${part(at)}"></u>`}</span>`;
+  const all = spent + committed;
+  const inside = plan === null ? all : Math.min(all, plan);
+  const solid = Math.min(spent, inside);
+  return html`<span class="bar" style="--c:${color ?? "#8a8d91"}" aria-hidden="true"><i class="${solid === max && "full"}" style="width:${part(solid)}"></i>${
+    inside > solid && html`<i class="due" style="left:${part(solid)};width:${part(inside - solid)}"></i>`
+  }${all > inside && html`<i class="over" style="left:${part(inside)};width:${part(all - inside)}"></i>`}${at !== null && html`<u style="left:${part(at)}"></u>`}</span>`;
 }
+/** Of the cards and what repeats, what he did not pay yet (BUD-22). */
+export const toPay = (committed) => committed > 0 && `, y ${money(committed)} a pagar`;
 /**
  * A category or a sub-category in the budget: how much is left, its bar, and whether he is going fast (VIEW-04, BUD-05).
  * Touching it does `act`. Without `startedOn` the month ended, and there is no pace.
  */
 export function lineRow(line, { name, color, startedOn, act }) {
-  const { categoryId, spent, original, adjusted, available, reason } = line;
+  const { categoryId, spent, committed, original, adjusted, available, reason } = line;
   const { expected, fast } = startedOn ? groupPaceOf({ inside: [], ...line }, { startedOn, today: today(), categories: data.categories }) : { expected: null, fast: false };
   const left = available === null ? html`<span class="meta">sin estimado</span>` : available < 0 ? html`<span class="pill bad num">te pasaste ${money(-available)}</span>` : html`<span class="num">${startedOn ? "quedan" : "sobraron"} <b>${money(available)}</b></span>`;
   return html`<li><button class="planned" ${act ? html`data-act="${act}"` : "disabled"} data-id="${categoryId}">
     <span class="between"><b>${name}</b>${left}</span>
-    ${bar({ color, spent, plan: adjusted, at: expected })}
-    <span class="between meta"><span class="num">${adjusted === null ? money(spent) : `${money(spent)} de ${money(adjusted)}`}${original !== null && original !== adjusted && `, plan original ${money(original)}`}</span>${
+    ${bar({ color, spent, committed, plan: adjusted, at: expected })}
+    <span class="between meta"><span class="num">${adjusted === null ? money(spent) : `${money(spent)} de ${money(adjusted)}`}${toPay(committed)}${original !== null && original !== adjusted && `, plan original ${money(original)}`}</span>${
       fast && available >= 0 && html`<b class="pill warn">vas rápido</b>`
     }</span>${reason && html`<span class="meta">${reason}</span>`}
   </button></li>`;

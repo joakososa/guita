@@ -14,3 +14,4 @@ The numbers are in `test/month.test.ts` and the screen in `e2e/month.spec.ts`.
 | VIEW-07 (on the screen) | VIEW-07 he sees a past month… (`e2e/month.spec.ts`) | It cannot be adjusted any more; taking out an old expense changes its numbers |
 | VIEW-08 (Días with his months) | VIEW-08, BUD-09 they are his, from one payday to the next… · BUD-09 without any month of his… (`test/month.test.ts`) | The first calendar month ends the day before his first payday |
 | | VIEW-08, BUD-09 Días shows his months… (`e2e/month.spec.ts`) · VIEW-08 the days of a month of his go on past the end of the year… (`test/draft.test.ts`) | An expense at each side of a payday is in its month |
+| VIEW-05 (Vence), VIEW-09 (late, or it can still grow) | VIEW-05, VIEW-09, CRED-08, CRED-17 Vence shows what is due by date… · CRED-04, CRED-05, CRED-06, CRED-12 the statement of a card… (`e2e/credit.spec.ts`) | What is left to pay goes down when he marks one, and comes back when he undoes it |

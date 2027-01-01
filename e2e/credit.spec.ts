@@ -246,3 +246,70 @@ test("CRED-14 he loads once the instalments of something he bought before Guita"
   await page.getByRole("button", { name: "Deshacer" }).click();
   await expect(page.locator("#installments")).toHaveCount(0);
 });
+
+const payment = (page: Page, name: string) => page.locator("#payments > li", { hasText: name });
+const goToDue = (page: Page) => page.getByRole("button", { name: "Vence", exact: true }).click();
+/** That many days from today. */
+const inDays = (count: number) => new Date(Date.parse(now()) + count * 86_400_000).toISOString().slice(0, 10);
+
+test("VIEW-05, VIEW-09, CRED-08, CRED-17 Vence shows what is due by date, and he marks a payment and undoes it", async ({ page, request }) => {
+  // Given a rent that was due and one without a date, in a month that has already started
+  const categoryId = (await (await request.get("/api/categories")).json()).find(({ name }: { name: string }) => name === "Ropa").id;
+  const { id } = await add(request, "budgets", { startedOn: now(), salaryCents: pesos(1_000_000) });
+  await request.patch(`/api/budgets/${id}`, { data: { version: 1, confirmed: true } });
+  const repeats = { categoryId, payment: { method: "account" }, currency: "ARS" };
+  const { id: rent } = await add(request, "recurring", { ...repeats, detail: "Alquiler", day: Number(inDays(-1).slice(8)), fromMonth: inDays(-1).slice(0, 7), cents: pesos(300_000) });
+  await request.patch(`/api/recurring/${rent}`, { data: { version: 1, untilMonth: inDays(-1).slice(0, 7) } });
+  await open(page);
+  await goToDue(page);
+  // Then it says that it is late
+  await expect(payment(page, "Alquiler")).toContainText("Vencido");
+  await expect(page.locator(".hero")).toContainText("Falta 1 pago");
+  await expect(page.locator(".hero .big")).toHaveText("$300.000");
+  // When he pays it, and it was not the same as always
+  await payment(page, "Alquiler").getByRole("button", { name: "Ya pagué" }).click();
+  await expect(page.getByLabel("¿Cuándo lo pagaste?")).toHaveValue(now());
+  await page.getByLabel("¿Cuánto fue?").fill("310.000");
+  await page.getByRole("button", { name: "Marcar como pagado" }).click();
+  // Then it counts in Mes, with that amount
+  await expect(payment(page, "Alquiler")).toContainText("Pagado el");
+  await expect(page.locator(".hero")).toContainText("Pagaste todo lo de");
+  await page.getByRole("button", { name: "Mes", exact: true }).click();
+  await expect(page.locator("#plan > li", { hasText: "Ropa" })).toContainText("$310.000");
+  // And undoing it leaves it as it was
+  await goToDue(page);
+  await payment(page, "Alquiler").getByRole("button", { name: "Deshacer el pago" }).click();
+  await expect(payment(page, "Alquiler")).toContainText("Vencido");
+  await expect(page.locator(".hero .big")).toHaveText("$300.000");
+});
+
+test("CRED-04, CRED-05, CRED-06, CRED-12 the statement of a card: its purchases, its charges, and the dollars apart", async ({ page, request }) => {
+  // Given headphones and something in dollars with Ana's card, for next month
+  const cardId = await givenHeadphones(request);
+  await request.patch(`/api/cards/${cardId}`, { data: { version: 1, owner: "Ana" } });
+  await add(request, "expenses", { phrase: "", detail: "Juego", date: now(), loadedAt: new Date().toISOString(), amount: { cents: 1_000, currency: "USD" }, rate: { cents: pesos(1_500), source: "manual", day: now() }, payment: { method: "card", cardId } });
+  await open(page);
+  await goToDue(page);
+  // When he looks at the next month
+  await expect(page.locator("#ahead > li").first()).toContainText("$45.000");
+  await expect(page.locator("#ahead > li").nth(1)).toContainText("$30.000");
+  await page.locator("#ahead > li").first().getByRole("button").click();
+  await expect(payment(page, "Pagarle a Ana, Azul").first()).toContainText("puede crecer");
+  // Then he copies the taxes from the statement, and its total has them
+  await payment(page, "Pagarle a Ana, Azul").filter({ hasNotText: "dólares" }).getByRole("button", { name: "Ver resumen" }).click();
+  await expect(page.locator("#sheet")).toContainText("$30.000 en pesos y US$ 10");
+  await expect(page.locator("#bought")).toContainText("cuota 1 de 3");
+  await expect(page.locator("#bought > li")).toHaveCount(2);
+  await page.getByLabel("Impuestos y cargos").fill("1.200");
+  await saveSheet(page);
+  await expect(payment(page, "Pagarle a Ana, Azul").filter({ hasNotText: "dólares" })).toContainText("$31.200");
+  // And when he pays the dollars, he says how many pesos they cost
+  await payment(page, "dólares").getByRole("button", { name: "Ya pagué" }).click();
+  await expect(page.getByLabel(/Cuántos pesos te costaron los US\$ 10/)).toHaveValue("15.000");
+  await page.getByLabel(/Cuántos pesos/).fill("15.500");
+  await page.getByRole("button", { name: "Marcar como pagado" }).click();
+  // Then it is of this month, because he paid it today
+  await expect(payment(page, "dólares")).toHaveCount(0);
+  await page.getByLabel("Mes", { exact: true }).selectOption({ index: 5 });
+  await expect(payment(page, "dólares")).toContainText("$15.500");
+});

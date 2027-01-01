@@ -63,3 +63,5 @@ On the screen (`e2e/credit.spec.ts`, each test with somebody new):
 | CRED-03, CRED-16 (recurring expenses) | CRED-03, CRED-16 he adds a recurring expense, changes its amount… · CRED-03 he stops a recurring expense… | This month keeps its amount; he says which is the last one, and it can be undone and brought back |
 | CRED-16 ("Se repite cada mes") | CRED-16 he marks an expense as recurring when he loads it… | It starts the next month, and undoing takes both out |
 | CRED-14 (instalments from before Guita) | CRED-14 he loads once the instalments… | One in each of the next months |
+| CRED-08, CRED-17 (marking a payment) | VIEW-05, VIEW-09, CRED-08, CRED-17 Vence shows what is due by date… | Today's date is already there; the amount he corrects reaches Mes, and undoing it leaves it as it was |
+| CRED-05 (the next months), CRED-06 (the statement), CRED-04 (dollars), CRED-12 (a card of somebody else) | CRED-04, CRED-05, CRED-06, CRED-12 the statement of a card… | The charges he copies add to its total; the dollars are paid apart, with what they cost |

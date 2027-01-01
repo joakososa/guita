@@ -46,16 +46,16 @@ Goal, not a promise: deliveries 1 and 2 by 2027-01-04, the first payday of the y
 | 13e | The bar when loading (BUD-06). **Delivery 2 in use** | Done (#26, 2026-12-31) | 13b |
 | 14 | Specs of delivery 3 (approved 2026-12-31); the contracts go with the code of 16 | Done (#27, 2026-12-31) | 10 |
 | 15 | Card rules: when each payment is due and in which month it counts, instalments, dollars, recurring | Done (#28, 2026-12-31) | 11, 14 |
-| 15b | The same: cards inside the budget (BUD-20 to BUD-22), next months (CRED-05), his rules (CRED-07, CRED-18) | In review (#29) | 15 |
-| 16 | Database and API: dates and owner of the cards (ADR-0024) | In review (#30) | 12, 14 |
-| 16b | The same: recurring expenses, and the instalments from before Guita (CRED-14) | In review | 16 |
-| 16c | The same: payments, taxes and charges, and his rules | In review | 15b, 16b |
-| 16d | The cards inside the budget, on the server and in Mes; the amount written by hand goes away | In review | 16c |
-| 17a | Screens: cards and rules (CRED-02, CRED-07, CRED-11, CRED-12, CRED-18) | In review | 13b, 16d |
-| 17b | The same: what a card purchase does to the budget, and his rules, when loading; what each category has to pay | In review | 17a |
-| 17c | The same: recurring expenses, "Se repite cada mes" and the instalments from before Guita | In review | 17b |
-| 17d | The same: Vence and the statement of a card (VIEW-05, VIEW-09, CRED-05, CRED-06, CRED-08) | In review | 17c |
-| 17 | The same: "Cobré" with what was not marked (BUD-24). **Delivery 3 in use** | In review | 17d |
+| 15b | The same: cards inside the budget (BUD-20 to BUD-22), next months (CRED-05), his rules (CRED-07, CRED-18) | Done (#29, 2026-12-31) | 15 |
+| 16 | Database and API: dates and owner of the cards (ADR-0024) | Done (#30, 2026-12-31) | 12, 14 |
+| 16b | The same: recurring expenses, and the instalments from before Guita (CRED-14) | Done (#31, 2026-12-31) | 16 |
+| 16c | The same: payments, taxes and charges, and his rules | Done (#32, 2026-12-31) | 15b, 16b |
+| 16d | The cards inside the budget, on the server and in Mes; the amount written by hand goes away | Done (#33, 2026-12-31) | 16c |
+| 17a | Screens: cards and rules (CRED-02, CRED-07, CRED-11, CRED-12, CRED-18) | Done (#34, 2026-12-31) | 13b, 16d |
+| 17b | The same: what a card purchase does to the budget, and his rules, when loading; what each category has to pay | Done (#35, 2026-12-31) | 17a |
+| 17c | The same: recurring expenses, "Se repite cada mes" and the instalments from before Guita | Done (#36, 2026-12-31) | 17b |
+| 17d | The same: Vence and the statement of a card (VIEW-05, VIEW-09, CRED-05, CRED-06, CRED-08) | In review (#37) | 17c |
+| 17 | The same: "Cobré" with what was not marked (BUD-24). **Delivery 3 in use** | In review (#38) | 17d |
 | 18 | Specs and contracts of delivery 4 | To do | 14 |
 | 19 | Debts and splitting an expense | To do | 17, 18 |
 | 20 | Savings goals | To do | 13, 18 |

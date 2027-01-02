@@ -1,6 +1,7 @@
 # Spec: Understanding the phrase (`PHR`)
 
-- Status: Approved by Joaquin (2026-12-28; PHR-13 and the new order of PHR-09 on 2026-12-31), delivery 1
+- Status: Approved by Joaquin (2026-12-28; PHR-13 and the new order of PHR-09 on
+  2026-12-31), delivery 1; PHR-14 (2027-01-02), delivery 4
 - Decisions: ADR-0016 (Money rules in one module shared by the phone and the server), ADR-0021 (What the app learns: one row per phrase and per word)
 - Tests: recorded in `docs/tests/phrase.md` (with the code)
 
@@ -23,3 +24,4 @@ Spanish; all the examples are invented.
 | PHR-11 | What was understood is updated while he types, without connection and without AI. |
 | PHR-12 | Until delivery 4 brings the debts per person: "le presté 30 mil a Caro" adds $30.000 to the category Deuda; "Juan me devolvió 15 mil" subtracts $15.000 there; "le debo 50 mil a Pablo" moved no money yet, so it stays to complete (LOAD-04). |
 | PHR-13 | If he says how much each instalment is, the amount is the total: "zapatillas 3 cuotas de 20 mil" is $60.000 in 3 instalments. |
+| PHR-14 | The parts of a split expense (EXP-05) are understood: "60 mil cena, 20 mil Juan y 20 mil Caro"; "60 mil cena a medias con Juan", $30.000 each; "60 mil cena entre 3 con Juan y Caro", $20.000 each. He can also enter them or correct them by hand before saving. |

@@ -266,7 +266,7 @@ test("CRED-14, CRED-16 what he pays for somebody else can go to Deuda, in instal
   const payments: { lines: { categoryId: string }[] }[] = await (await request.get("/api/payments")).json();
   expect(payments.flatMap(({ lines }) => lines.map(({ categoryId }) => categoryId))).toEqual([debt, debt]);
   // And a recurring expense can go there too
-  await page.getByRole("button", { name: "Más", exact: true }).click();
+  await page.getByRole("button", { name: "Volver a Más" }).click();
   await page.getByRole("button", { name: "Gastos recurrentes" }).click();
   await page.getByRole("button", { name: "Agregar" }).click();
   await expect(page.getByLabel("Categoría").locator("option", { hasText: "Deuda" })).toHaveCount(1);

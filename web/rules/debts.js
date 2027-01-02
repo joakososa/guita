@@ -103,11 +103,11 @@ export function debtsOf({ expenses, debts }) {
  * The expenses with the parts they count in: his own one in its category, and the ones with somebody where they belong
  * (EXP-05). One without shares is a single part.
  * @template {DebtExpense} T
- * @param {T[]} expenses @param {Debt[]} debts @param {string | null} debtCategoryId the category "Deuda"
+ * @param {T[]} expenses @param {Map<string, Chunk[]>} chunks the ones of `debtsOf`, which needs all the expenses with somebody
+ * @param {string | null} debtCategoryId the category "Deuda"
  * @returns {(T & { parts: Part[] })[]}
  */
-export function withParts(expenses, debts, debtCategoryId) {
-  const { chunks } = debtsOf({ expenses, debts });
+export function withParts(expenses, chunks, debtCategoryId) {
   return expenses.map((expense) => {
     const { id, categoryId, amount, pesosCents } = expense;
     /** @type {Map<string | null, number>} */

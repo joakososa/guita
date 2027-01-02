@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from "vitest";
 import { countedIn, paymentsOf } from "../web/rules/credit.js";
-import { cardDebtsOf, debtsOf, totalsOf, withParts, type Debt, type DebtExpense, type Share } from "../web/rules/debts.js";
+import { cardDebtsOf, debtsOf, totalsOf, withParts as partsWith, type Debt, type DebtExpense, type Share } from "../web/rules/debts.js";
 import { linesOf } from "../web/rules/month.js";
 
 const money = (pesos: number, currency: "ARS" | "USD" = "ARS") => ({ cents: pesos * 100, currency });
@@ -22,6 +22,7 @@ const left = (data: { expenses?: DebtExpense[]; debts?: Debt[] }) =>
     .map(({ personId, side, detail, leftCents }) => [personId, side, detail, leftCents / 100]);
 
 const categories = [{ id: "out", name: "Salidas" }, { id: "debt", name: "Deuda", role: "debt" }];
+const withParts = (expenses: DebtExpense[], debts: Debt[], debtCategoryId: string) => partsWith(expenses, debtsOf({ expenses, debts }).chunks, debtCategoryId);
 /** What each category spent, through the budget of the month. */
 const spent = (expenses: DebtExpense[], debts: Debt[] = []) =>
   Object.fromEntries(linesOf({ categories, estimates: [], expenses: withParts(expenses, debts, "debt") }).map(({ categoryId, spent }) => [categoryId, spent / 100]));

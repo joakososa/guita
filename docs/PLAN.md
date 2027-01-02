@@ -70,7 +70,8 @@ Goal, not a promise: deliveries 1 and 2 by 2027-01-04, the first payday of the y
 | 20a | Goal rules: how much he saved and how long it takes (GOAL-02, GOAL-04, GOAL-05) | In review | 18b |
 | 20 | Savings goals: database, API and screens; their ADR is being agreed in the chat | To do | 13, 20a |
 | 21a | "¿Lo compro?": the answer and its reasons (BUY-01, BUY-02, BUY-05) | In review | 18c |
-| 21 | "¿Lo compro?" **Delivery 4 in use** | To do | 15b, 17, 20, 21a |
+| 21b | "¿Lo compro?": its screen (BUY-01 to BUY-03, BUY-05) | In review | 17, 21a |
+| 21 | "¿Lo compro?" reminds him of a goal (BUY-04). **Delivery 4 in use** | To do | 20, 21b |
 | 22 | MCP connector for Claude, with its own tools | To do | 19, 20 |
 | 23 | Trial of push notifications on Joaquin's Android | To do | 9 |
 | 24 | Due date reminders | To do | 17, 23 |

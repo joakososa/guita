@@ -19,7 +19,7 @@ import * as split from "./split.js";
 const EXAMPLES = ["14 mil, pollo con papas, amigos", "zapatillas 3 cuotas de 20 mil", "60 mil cena a medias con Juan", "20 dólares, curso online", "Ayer 9500 taxi, efectivo"];
 /** Where the category came from, when he did not say it (PHR-09). */
 const FROM = { learned: "aprendida", keyword: "por palabra clave" };
-const BANKS = { bancor: "Bancor", ciudad: "Ciudad" };
+export const BANKS = { bancor: "Bancor", ciudad: "Ciudad" };
 
 export const key = "load";
 
@@ -183,15 +183,18 @@ function withCard(expense) {
 }
 
 /** It warns, it does not stop him (CRED-07). */
-function warning(one) {
+const warning = (one) => html`<p class="note warn">${againstRule(one)}</p>`;
+
+/** What goes against his rules, in words; `one` comes from `warningsOf`. */
+export function againstRule(one) {
   if (one.rule === "large") {
     const { dollars, subscriptions } = store.data.rules;
     const allowed = [`compras desde ${money(one.pesosCents)}`, dollars && "en dólares", subscriptions && "suscripciones"].filter(Boolean);
-    return html`<p class="note warn">Va contra tu regla: con tarjeta, solo ${allowed.join(", ").replace(/, ([^,]*)$/, " o $1")}.</p>`;
+    return `Va contra tu regla: con tarjeta, solo ${allowed.join(", ").replace(/, ([^,]*)$/, " o $1")}.`;
   }
   const amounts = [...new Set(one.months.map(({ pesosCents }) => pesosCents))];
   const parts = amounts.map((cents, i) => `${money(cents)}${i ? "" : " de cuotas"} en ${listed(one.months.filter(({ pesosCents }) => pesosCents === cents).map(({ month }) => monthName(month)))}`);
-  return html`<p class="note warn">Con esta compra vas a pagar ${parts.join("; ")}. Tu tope es ${money(store.data.rules.limitCents)}.</p>`;
+  return `Con esta compra vas a pagar ${parts.join("; ")}. Tu tope es ${money(store.data.rules.limitCents)}.`;
 }
 
 /** Which rate, from which bank and which day (USD-02), and whether it is not today's (USD-03). */

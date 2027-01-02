@@ -418,7 +418,7 @@ schema:
         required: true
         enum:
           - { value: expense, description: "Money that moved" }
-          - { value: owed, description: "What he owes and has not paid: always to complete until delivery 4 (PHR-12)" }
+          - { value: owed, description: "What he owes and has not paid: it waits to be completed, and with its amount it goes to the debts (DEBT-04)" }
         description: >-
           What the row is.
         customProperties:

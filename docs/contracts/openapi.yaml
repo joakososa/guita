@@ -1310,7 +1310,7 @@ components:
       properties:
         kind:
           enum: [expense, owed]
-          description: "`owed` is what he owes and has not paid: always to complete until delivery 4 (PHR-12)"
+          description: "`owed` is what he owes and has not paid: it waits to be completed, and with its amount it goes to the debts (DEBT-04)"
         detail: { type: [string, "null"], maxLength: 200 }
         amount:
           description: Null if it is missing; negative when somebody gives him money back
@@ -1361,7 +1361,7 @@ components:
         phrase: { type: string }
         kind:
           enum: [expense, owed]
-          description: "`owed` is what he owes and has not paid: always to complete until delivery 4 (PHR-12)"
+          description: "`owed` is what he owes and has not paid: it waits to be completed, and with its amount it goes to the debts (DEBT-04)"
         detail: { type: [string, "null"], maxLength: 200 }
         amount:
           description: Null if it is missing; negative when somebody gives him money back

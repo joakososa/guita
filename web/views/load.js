@@ -3,7 +3,7 @@
 
 import { tree } from "../rules/categories.js";
 import { addMonths, paymentsIn, paymentsOf, warningsOf } from "../rules/credit.js";
-import { partsHere } from "../rules/debts.js";
+import { debtFrom, partsHere } from "../rules/debts.js";
 import { debtKindOf, valuesOf, withAmount } from "../rules/draft.js";
 import { groupPaceOf, nameMonth } from "../rules/month.js";
 import { readFigures } from "../rules/phrase.js";
@@ -54,14 +54,14 @@ export function view() {
     </div>`;
 }
 
-const MISSING = { amount: "el monto", detail: "el detalle", category: "la categoría", card: "con qué tarjeta", rate: "la cotización", debt: "la entrega de Deudas" };
+const MISSING = { amount: "el monto", detail: "el detalle", category: "la categoría", card: "con qué tarjeta", rate: "la cotización", debt: "a quién le debés" };
 const listed = (texts) => texts.join(", ").replace(/, ([^,]*)$/, " y $1");
 
 function rowToComplete(expense) {
-  const missing = valuesOf({ text: "", changes: {}, expense }, store.context()).missing;
+  const { missing } = valuesOf({ text: "", changes: {}, expense }, store.context());
   return html`<li><button class="item" data-act="change" data-id="${expense.id}">
     <span>“${expense.phrase || expense.detail}”<span class="meta">${capital(dayName(expense.date, today()))} · ${
-      missing.join() === "debt" ? "espera a la parte de Deudas" : `falta ${listed(missing.map((one) => MISSING[one]))}`
+      expense.unsent && debtFrom(expense) ? "va a Deudas" : `falta ${listed(missing.map((one) => MISSING[one]))}`
     }${unsent(expense)}</span></span>
     <span class="btn link">Completar</span>
   </button></li>`;
@@ -69,7 +69,7 @@ function rowToComplete(expense) {
 
 /** What was understood, each datum with its button to correct it (LOAD-01, LOAD-02). */
 function understood() {
-  const { amount, rate, pesosCents, detail, categoryId, categoryFrom, date, payment, installments, missing, shares } = values();
+  const { kind, amount, rate, pesosCents, detail, categoryId, categoryFrom, date, payment, installments, missing, shares, owed } = values();
   const debtKind = debtKindOf({ amount, shares });
   const currency = amount?.currency ?? draft.changes.currency ?? "ARS";
   const fact = (key, label, value, ask) =>
@@ -84,17 +84,19 @@ function understood() {
     </div>
     ${pesosCents !== null && currency === "USD" && html`<p class="meta">Son ${money(pesosCents)} en pesos.</p>`}
     <div class="facts">
-      ${currency === "USD" && amount && fact("rate", "Cotización", rate ? rateText(rate) : "¿A cuánto está?", !rate)}
+      ${currency === "USD" && amount && !owed && fact("rate", "Cotización", rate ? rateText(rate) : "¿A cuánto está?", !rate)}
       ${fact("detail", "Detalle", detail ?? "¿Qué fue?", !detail)}
+      ${kind === "owed" && fact("creditor", "Le debés a", owed?.person ?? "¿A quién?", !owed)}
       ${debtKind ? fact("person", DEBTS[debtKind].label, split.nameOf(shares[0])) : fact("categoryId", "Categoría", categoryId ? html`${named(store.categoryOf(categoryId))}${FROM[categoryFrom] && html` <span class="meta">${FROM[categoryFrom]}</span>`}` : "Elegí una", !categoryId)}
       ${fact("date", "Fecha", capital(dayName(date, today())))}
-      ${fact("payment", "Forma de pago", payment.method === "card" && !payment.cardId ? "¿Con qué tarjeta?" : paidWith(payment), missing.includes("card"))}
-      ${payment.method === "card" && fact("installments", "Cuotas", installments === 1 ? "1 pago" : `${installments}${amount ? ` de ${money(Math.round(amount.cents / installments), currency)}` : ""}`)}
-      ${!debtKind && amount?.cents > 0 && !missing.includes("debt") && fact("shares", "Te deben una parte", shares.length ? split.listOf(shares, currency) : "Nadie", isTooMuch({ amount, shares }))}
+      ${owed && fact("dueOn", "¿Hasta cuándo?", owed.dueOn ? shortDay(owed.dueOn) : "Sin fecha")}
+      ${!owed && fact("payment", "Forma de pago", payment.method === "card" && !payment.cardId ? "¿Con qué tarjeta?" : paidWith(payment), missing.includes("card"))}
+      ${!owed && payment.method === "card" && fact("installments", "Cuotas", installments === 1 ? "1 pago" : `${installments}${amount ? ` de ${money(Math.round(amount.cents / installments), currency)}` : ""}`)}
+      ${!debtKind && amount?.cents > 0 && kind !== "owed" && fact("shares", "Te deben una parte", shares.length ? split.listOf(shares, currency) : "Nadie", isTooMuch({ amount, shares }))}
     </div>
     ${canRepeat(values()) && html`<label class="check"><input type="checkbox" id="repeats" ${draft.changes.repeats && "checked"} /><span>Se repite cada mes<span class="meta">Desde el mes que viene se agrega solo, hasta que lo des de baja.</span></span></label>`}
-    ${!missing.includes("debt") && (!draft.expense || payment.method === "card") && effect({ categoryId, pesosCents, payment, date, amount, installments, shares })}
-    ${missing.includes("debt") && html`<div class="note"><p>Queda a completar hasta que esté la parte de Deudas. Todavía no suma en el mes.</p></div>`}
+    ${kind !== "owed" && (!draft.expense || payment.method === "card") && effect({ categoryId, pesosCents, payment, date, amount, installments, shares })}
+    ${owed && html`<div class="note"><p>Queda en Deudas${owed.dueOn && " y en Vence"}. Cuenta en ${store.categoryOf(categoryId)?.name} el día que se lo pagues.</p></div>`}
     <div class="row">
       <button class="btn primary grow" data-act="save">${missing.length ? "Guardar a completar" : "Guardar"}</button>
       <button class="btn" data-act="cancel">Cancelar</button>
@@ -314,6 +316,8 @@ const EDITORS = {
         )}</div>`,
       )}`),
   shares: ({ amount, shares }) => split.open({ amount, shares }, (changed) => correct({ shares: changed })),
+  creditor: ({ owed }) => field("¿A quién le debés?", html`maxlength="40" autocomplete="off"`, owed?.person ?? "", (person) => /[\p{L}\p{N}]/u.test(person) && { person }),
+  dueOn: ({ owed, date }) => field("¿Hasta cuándo tenés para pagar?", html`type="date" min="${date}"`, owed.dueOn ?? "", (dueOn) => (!dueOn || dueOn >= date) && { dueOn: dueOn || null }),
   person: ({ shares: [one], detail }) =>
     field("¿Con quién?", html`maxlength="40" autocomplete="off"`, split.nameOf(one), (name) => /[\p{L}\p{N}]/u.test(name) && { detail: detail.replace(split.nameOf(one), name), shares: [{ cents: one.cents, settles: one.settles, debtId: null, person: name }] }),
   payment: ({ payment }) =>
@@ -337,6 +341,8 @@ async function save() {
   const read = values();
   if (isTooMuch(read)) return EDITORS.shares(read);
   const body = bodyOf(read);
+  const owed = debtFrom({ ...read, ...read.owed });
+  if (owed) return saveOwed(saving, body, owed);
   const message = read.missing.length ? "Guardado para completar después" : `Guardado en ${store.categoryOf(read.categoryId)?.name}${read.shares.length ? " y en Deudas" : ""}`;
 
   if (saving.expense || saving.undone) {
@@ -361,6 +367,31 @@ async function save() {
       await repeat(saving, read);
     }
   });
+  await saving.sending;
+  render({ keepScroll: true });
+}
+
+/** What he owes goes to the debts, also if it was waiting to be completed (DEBT-04). Without connection, it waits like an expense. */
+async function saveOwed(saving, body, { person, dueOn, ...debt }) {
+  const message = "Guardado en Deudas";
+  const { expense } = saving;
+  if (expense) {
+    return attempt(async () => {
+      if (expense.unsent) await store.change(expense.id, expense.version, { ...body, person, dueOn });
+      else await store.passToDebts(expense, { ...debt, person, dueOn });
+      finish(message);
+    });
+  }
+  const { id } = store.add({ phrase: saving.text.trim(), ...body, person, dueOn });
+  finish(message, () =>
+    attempt(async () => {
+      await saving.sending;
+      await store.undoDebt(id);
+      draft = { ...saving, undone: null };
+      render();
+    }),
+  );
+  saving.sending = attempt(store.send);
   await saving.sending;
   render({ keepScroll: true });
 }

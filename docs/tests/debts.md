@@ -54,12 +54,18 @@ On a phone, in `e2e/debts.spec.ts`:
 | DEBT-07 | what he bought with Ana's card is there, and is paid in Vence | It has no "Le pagué", so that it is not paid twice |
 | BUD-24, DEBT-05 | at Cobré he says that he had already paid what he owed | It counts in the month that ended, and the dollars with what they cost |
 | DEBT-01, DEBT-02 | he lends with a phrase, and part of it comes back with another | He corrects the amount and the name first; somebody who is not in Debts only lowers Deuda |
+| DEBT-04, DEBT-05 | he says what he owes with a phrase, and it goes to Deudas and to Vence | It is not an expense of today; paying him with a phrase counts in Ropa |
+| DEBT-04 | undoing it takes it out of Deudas… (LOAD-06) · without connection it waits on the phone, without counting… (LOAD-07) · what was left to complete without its amount goes to Deudas… (LOAD-05) | It is saved once, and only there |
+
+What was waiting to be completed passes to the debts with migration 0011, in `test/database.test.ts`: once, with one person
+for each name, and the expense no longer counts.
 
 What the phrase and his corrections say, in `test/draft.test.ts`:
 
 | Requirement | Test | What it proves |
 | --- | --- | --- |
 | DEBT-01, DEBT-02, DEBT-04 | DEBT-01, DEBT-02, DEBT-04 *(4)* · LOAD-05, DEBT-02 what was saved without its amount… | All of it is with that person, and what he owed goes to its category |
+| DEBT-04, DEBT-05 | what he owes is complete with its amount… · what he owes and was waiting says to whom, and if not, it asks · it goes to the debts, and its detail is only what it was · without its amount or the person, it waits… (the last two in `test/debts.test.ts`) | In dollars it needs no rate: he pays nothing now |
 | DEBT-02 | what somebody who owes him nothing gives back is not a new debt | The loans from before Debts stay as they were |
 
 What pays a debt teaches nothing (LRN-01), because its detail is a person: `test/expenses.test.ts`.

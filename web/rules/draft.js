@@ -28,6 +28,8 @@ import { readPhrase } from "./phrase.js";
  * @property {number} installments
  * @property {Share[]} [shares]
  * @property {string} [phrase]
+ * @property {string} [person] to whom he owes it, if it was not sent yet
+ * @property {string | null} [dueOn]
  *
  * @typedef {object} Changes what he corrected by hand
  * @property {number} [cents] always positive: whether it is money given back does not change
@@ -39,6 +41,8 @@ import { readPhrase } from "./phrase.js";
  * @property {number} [installments]
  * @property {Rate} [rate]
  * @property {Share[]} [shares] of the amount it has with the rest of the corrections
+ * @property {string} [person] to whom he owes it
+ * @property {string | null} [dueOn]
  *
  * @typedef {"named" | "learned" | "keyword" | null} CategoryFrom
  * @typedef {import("./phrase.js").Debt} Debt
@@ -49,14 +53,16 @@ import { readPhrase } from "./phrase.js";
 /**
  * @param {Draft} draft
  * @param {Context} context
- * @returns {Data & { shares: Share[], categoryFrom: CategoryFrom, pesosCents: number | null, missing: import("./expense.js").Missing[], owesNothing: string | null }}
+ * @returns {Data & { shares: Share[], categoryFrom: CategoryFrom, pesosCents: number | null, missing: import("./expense.js").Missing[], owesNothing: string | null, owed: { person: string, dueOn: string | null } | null }}
  *   `owesNothing` is who gives him back something he does not have in his debts
+ *   `owed` is to whom and until when he owes it, if it is not an expense but a debt (DEBT-04)
  */
 export function valuesOf({ text, changes, expense }, context) {
-  /** @type {Data & { categoryFrom?: CategoryFrom, debt?: Debt | null }} */
+  /** @type {Data & { categoryFrom?: CategoryFrom, debt?: Debt | null, dueOn?: string | null }} */
   const base = expense ?? readData(text, changes.currency, context);
-  // What was saved without its amount could not say with whom it was: its phrase does.
-  const debt = expense ? (!expense.amount && expense.phrase ? readPhrase(expense.phrase, context).debt : null) : base.debt;
+  // What was saved without its amount, or what he owes, could not say with whom it was: its phrase does.
+  const again = expense?.phrase && (!expense.amount || expense.kind === "owed") ? readPhrase(expense.phrase, context) : null;
+  const { debt, dueOn = null } = expense ? { debt: null, ...again, ...(expense.person && { dueOn: expense.dueOn }) } : base;
   const payment = changes.payment ?? base.payment;
 
   let amount = base.amount && { cents: base.amount.cents, currency: changes.currency ?? base.amount.currency };
@@ -71,8 +77,7 @@ export function valuesOf({ text, changes, expense }, context) {
   const paysFrom = debt?.kind === "paid" && person?.categoryId;
 
   const data = {
-    // If he gives what he "owes" another category, it is an expense like any other.
-    kind: changes.categoryId ? "expense" : base.kind,
+    kind: base.kind,
     detail: changes.detail ?? base.detail,
     amount,
     rate: amount?.currency === "USD" ? (changes.rate ?? base.rate ?? context.dollar) : null,
@@ -82,8 +87,12 @@ export function valuesOf({ text, changes, expense }, context) {
     installments: payment.method === "card" ? (changes.installments ?? base.installments) : 1,
     shares,
   };
+  const creditor = changes.person ?? expense?.person ?? (debt?.kind === "owed" ? debt.person : null);
+  const owed = data.kind === "owed" && context.people && creditor ? { person: creditor, dueOn: changes.dueOn === undefined ? dueOn : changes.dueOn } : null;
+  // He pays nothing now: only the amount can be missing.
+  const missing = owed ? missingOf(data).filter((one) => one === "amount") : missingOf(data);
   const categoryFrom = (!changes.categoryId && base.categoryFrom) || null;
-  return { ...data, categoryFrom, pesosCents: pesosOf(data), missing: missingOf(data), owesNothing };
+  return { ...data, categoryFrom, pesosCents: pesosOf(data), missing, owesNothing, owed };
 }
 
 const COMES_IN = new Set(["returned", "borrowed"]);
@@ -120,7 +129,7 @@ export function debtKindOf({ amount, shares = [] }) {
 
 /**
  * @param {string} text @param {Currency | undefined} currency @param {Context} context
- * @returns {Data & { categoryFrom: CategoryFrom, debt: Debt | null }}
+ * @returns {Data & { categoryFrom: CategoryFrom, debt: Debt | null, dueOn: string | null }}
  */
 function readData(text, currency, context) {
   const reading = readPhrase(text, { ...context, currency });
@@ -136,5 +145,6 @@ function readData(text, currency, context) {
     installments: reading.installments,
     shares: reading.shares.map((share) => ({ ...share, settles: false, debtId: null })),
     debt: reading.debt,
+    dueOn: reading.dueOn,
   };
 }

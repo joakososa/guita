@@ -129,6 +129,16 @@ export function withParts(expenses, chunks, debtCategoryId) {
 }
 
 /**
+ * "Le debo 50 mil a Pablo" as the debts take it, or null if it is not one or its amount is missing (DEBT-04).
+ * @param {{ kind: string, person?: string, detail: string | null, amount: Debt["amount"] | null, categoryId: string | null, date: string, dueOn?: string | null }} item
+ */
+export function debtFrom({ kind, person, detail, amount, categoryId, date, dueOn = null }) {
+  if (kind !== "owed" || !person || !amount) return null;
+  // Without anything else, the detail only says to whom: that is already said.
+  return { side: "his", person, detail: detail?.startsWith("Le debo a ") ? null : detail, amount, categoryId, date, dueOn };
+}
+
+/**
  * Where an expense counts, for the phone, which does not have every debt: what he pays goes to the category it was saved with.
  * @param {Pick<DebtExpense, "categoryId" | "amount" | "pesosCents"> & { shares?: Pick<Share, "cents" | "settles">[] }} expense
  * @param {string | null} debtCategoryId

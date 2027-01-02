@@ -1,7 +1,7 @@
 // What the phone knows: a copy of what the server last said, and the expenses not sent yet (LOAD-07). The screens read
 // `data`; only this file changes it.
 
-import { partsHere } from "./rules/debts.js";
+import { debtFrom, partsHere } from "./rules/debts.js";
 import { missingOf, pesosOf } from "./rules/expense.js";
 import { lastDay, plusExpenses } from "./rules/month.js";
 import { api, read } from "./lib/api.js";
@@ -98,16 +98,19 @@ const waiting = () =>
     .map((item) => counted({ ...item, pesosCents: pesosOf(item), version: 0, discardedAt: null, unsent: true }))
     .reverse();
 
+/** What he owes is not an expense: it does not count until he pays it (DEBT-04). */
+const waitingToCount = () => waiting().filter((item) => !debtFrom(item));
+
 /** Those first, and then the saved ones. */
-function all(saved) {
+function all(saved, unsent = waitingToCount()) {
   const ids = new Set(outbox.map(({ id }) => id));
-  return [...waiting(), ...saved.filter(({ id }) => !ids.has(id)).map(counted)];
+  return [...unsent, ...saved.filter(({ id }) => !ids.has(id)).map(counted)];
 }
 
 const isComplete = (expense) => missingOf(expense).length === 0;
-export const expensesToComplete = () => all(data.toComplete).filter((expense) => !isComplete(expense));
+export const expensesToComplete = () => all(data.toComplete, waiting()).filter((expense) => !isComplete(expense));
 export const expensesOfToday = () => all(data.expenses).filter((expense) => expense.date === today() && isComplete(expense));
-export const findExpense = (id) => all([...data.toComplete, ...data.expenses]).find((expense) => expense.id === id);
+export const findExpense = (id) => all([...data.toComplete, ...data.expenses], waiting()).find((expense) => expense.id === id);
 
 /** The ones from one day to another, or until now, of the answer of the server or of the phone; null if it does not have them. */
 export function expensesBetween({ from, to }, answer = null) {
@@ -150,7 +153,7 @@ export const spanOf = ({ startedOn, endsOn }) => ({ from: startedOn, to: endsOn 
 
 /** The open month, with what was not sent yet already counted (BUD-06, LOAD-07); null if there is none. */
 export function openBudget() {
-  return withExpenses(waiting());
+  return withExpenses(waitingToCount());
 }
 function withExpenses(expenses) {
   const { budget, categories } = data;
@@ -240,15 +243,21 @@ async function sendWaiting() {
   let sent = 0;
   for (const item of outbox.filter(({ error }) => !error)) {
     replace({ ...item, tried: true });
-    let { status, data: answer } = await api("POST", "/api/expenses", item);
+    const owed = debtFrom(item);
+    const { person, dueOn, ...expense } = item;
+    const list = owed ? "debts" : "expenses";
+    let { status, data: answer } = await api("POST", `/api/${list}`, owed ? { id: item.id, ...owed } : expense);
     if (item.then && (status === 200 || status === 201)) {
-      ({ status, data: answer } = await api("PATCH", `/api/expenses/${item.id}`, { version: answer.version, ...item.then }));
+      const changes = owed ? { ...debtFrom({ ...item, ...item.then }), discarded: item.then.discarded } : item.then;
+      ({ status, data: answer } = await api("PATCH", `/api/${list}/${item.id}`, { version: answer.version, ...changes }));
       if (status === 409) [status, answer] = [200, answer.current]; // changed on another device: that one counts
     }
     if (status === 200 || status === 201) {
       // Until the numbers of the server arrive, it is counted here: he may be looking at them.
-      data.budget = withExpenses([counted(answer)]);
-      keep(answer);
+      if (!owed) {
+        data.budget = withExpenses([counted(answer)]);
+        keep(answer);
+      }
       setOutbox(outbox.filter(({ id }) => id !== item.id));
       sent++;
     } else if (status >= 400 && status < 500) {
@@ -363,6 +372,22 @@ export const addNow = (body) =>
     await refreshNumbers();
     return answer;
   });
+
+/** What was waiting to be completed is a debt: it passes there, and the expense, which never counted, goes (DEBT-04). */
+export const passToDebts = ({ id, version }, debt) =>
+  inTurn(async () => {
+    const { status, data: answer } = await api("POST", "/api/debts", { id, ...debt });
+    if (![200, 201, 409].includes(status)) throw new Error(answer?.error ?? `The server could not save: ${status}`);
+    const gone = await api("PATCH", `/api/expenses/${id}`, { version, discarded: true });
+    if (gone.status === 200 || gone.status === 409) keep(gone.data.current ?? gone.data);
+    await refreshNumbers();
+  });
+
+/** Takes out a debt he has just loaded, sent or not. */
+export async function undoDebt(id) {
+  if (outbox.some((item) => item.id === id)) return change(id, 1, { discarded: true });
+  return saveDebt({ id, version: 1 }, { discarded: true });
+}
 
 /** Records or changes what is owed without money having moved (DEBT-04, DEBT-08). @returns {Promise<{ ok: boolean, current: any }>} */
 export const saveDebt = (debt, body) =>

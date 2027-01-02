@@ -51,7 +51,7 @@ describe("Saving an expense", () => {
       ...body,
       kind: "expense",
       rate: null,
-      fromMonth: null,
+      fromMonth: null, shares: [],
       pesosCents: 1_400_000,
       createdAt: saved.createdAt,
       updatedAt: saved.createdAt,

@@ -97,6 +97,22 @@ describe("API contract (docs/contracts/openapi.yaml)", () => {
     await whenRefused([["GET", path], ["POST", path], ["PATCH", one]]);
   });
 
+  it("/api/people: every answer matches the contract", async () => {
+    // Given somebody he splits an expense with
+    const name = `Ana ${crypto.randomUUID().slice(0, 8)}`;
+    const body = { phrase: "2 mil taxi", date: "2027-01-15", loadedAt: "2027-01-15T12:00:00.000Z", amount: { cents: 200_000, currency: "ARS" }, shares: [{ person: name, cents: 100_000 }] };
+    const { personId } = (await when("POST", "/api/expenses", { body })).body.shares[0];
+    const one = `/api/people/${personId}`;
+    // When they are listed, renamed or sent wrong, with and without a session
+    // Then each answer matches the contract
+    expect((await when("GET", "/api/people")).status).toBe(200);
+    expect((await when("PATCH", one, { body: { version: 1, name: `${name} 2` } })).status).toBe(200);
+    expect((await when("PATCH", one, { body: { version: 1, name } })).status).toBe(409);
+    expect((await when("PATCH", one, { body: { name } })).status).toBe(400);
+    expect((await when("PATCH", `/api/people/${crypto.randomUUID()}`, { body: { version: 1, name } })).status).toBe(404);
+    await whenRefused([["GET", "/api/people"], ["PATCH", one]]);
+  });
+
   it("/api/expenses: every answer matches the contract", async () => {
     // Given an expense in dollars, to see every datum with a value
     const id = crypto.randomUUID();

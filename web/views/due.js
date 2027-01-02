@@ -7,8 +7,9 @@ import { readFigures } from "../rules/phrase.js";
 import { capital, figures, money, monthName, shortDay, today } from "../lib/format.js";
 import { html } from "../lib/html.js";
 import { attempt, notice, openSheet, render, show, toast } from "../shell.js";
-import { cardOf, categoryOf, data, openMonth, savePayment, setCharges, spanOf, startedMonths } from "../store.js";
+import { cardOf, categoryOf, data, openMonth, personOf, savePayment, setCharges, spanOf, startedMonths } from "../store.js";
 import * as cards from "./cards.js";
+import { payBack } from "./debts.js";
 import { bar, dot, figure, orNothing } from "./pieces.js";
 
 export const key = "due";
@@ -57,7 +58,7 @@ export function view() {
       ${payments.length > 0 && html`<div class="figures">${figure(total(payments) - total(left), "ya pagaste")}${figure(total(payments.filter(({ cardId }) => cardId)), "en tarjetas")}</div>`}
     </div>
     ${undated.length > 0 && html`<div class="note warn"><p>Lo que comprás con ${undated.map((card) => card.name).join(" y ")} no aparece: falta cuándo cierra y cuándo vence.</p><button class="btn link" data-act="cards">Completar</button></div>`}
-    <ul class="list" id="payments">${orNothing(payments.map(row), "Acá aparecen los resúmenes de tus tarjetas y los gastos recurrentes.")}</ul>
+    <ul class="list" id="payments">${orNothing(payments.map(row), "Acá aparecen los resúmenes de tus tarjetas, los gastos recurrentes y lo que debés con fecha.")}</ul>
     ${ahead()}`;
 }
 
@@ -65,30 +66,35 @@ function ahead() {
   const months = coming();
   const max = Math.max(1, ...months.map(({ pesosCents }) => pesosCents));
   return html`<h2 class="sec">Los próximos meses</h2>
-    <p class="meta">Lo que ya está comprometido hoy: compras, cuotas y gastos recurrentes.</p>
+    <p class="meta">Lo que ya está comprometido hoy: compras, cuotas, gastos recurrentes y lo que debés con fecha.</p>
     <ul class="list" id="ahead">${months.map(({ startsOn, name, pesosCents }) => html`<li><button class="planned" data-act="month" data-month="${startsOn}">
       <span class="between"><b>${capital(monthName(name))}</b><b class="num">${money(pesosCents)}</b></span>${bar({ color: "var(--text)", spent: pesosCents, max })}</button></li>`)}</ul>`;
 }
 
 // ---------- a payment ----------
 
-/** Of somebody else's card, who gets the money (CRED-12). */
-export function nameOf({ cardId, recurringId, currency }) {
+/** What he owes, if it is a debt with a date (DEBT-05). */
+export const owedIn = ({ debtId }) => data.owed.find(({ from, id }) => from === "debt" && id === debtId);
+/** Of a debt or of somebody else's card, who gets the money (DEBT-05, CRED-12). */
+export function nameOf(payment) {
+  const { cardId, recurringId, debtId, currency } = payment;
+  if (debtId) return `Pagarle a ${personOf(owedIn(payment)?.personId)?.name ?? "alguien"}`;
   if (recurringId) return data.recurring.find(({ id }) => id === recurringId)?.detail ?? "Gasto recurrente";
   const { name, owner } = cardOf(cardId) ?? {};
   const base = owner ? `Pagarle a ${owner}, ${name}` : name;
   return currency === "USD" ? `${base}, dólares` : base;
 }
-const idOf = ({ cardId, recurringId, month, currency }) => [cardId, recurringId, month, currency].join("|");
+const idOf = ({ cardId, recurringId, debtId, month, currency }) => [cardId, recurringId, debtId, month, currency].join("|");
 const find = ({ dataset }) => data.payments.find((one) => idOf(one) === dataset.id);
 const before = ({ cardId, currency, month }) => cardId && data.payments.find((one) => one.cardId === cardId && one.currency === currency && one.month === addMonths(month, -1));
 
 function row(one) {
-  const { cardId, currency, dueOn, paidOn, closesOn, cents, pesosCents, lines, mark } = one;
+  const { cardId, debtId, currency, dueOn, paidOn, closesOn, cents, pesosCents, lines, mark } = one;
   const bought = lines.filter(({ kind }) => kind !== "charges").length;
   const previous = before(one);
   const about = [
     cardId && plural(bought, "compra", "compras"),
+    debtId && lines[0].detail,
     currency === "USD" && `${money(cents, "USD")} ${paidOn ? "te costaron eso" : "al dólar de hoy"}`,
     previous && `el anterior fue ${money(previous.pesosCents)}`,
     !paidOn && closesOn >= today() && `cierra el ${shortDay(closesOn)}, puede crecer`,
@@ -120,6 +126,7 @@ const buttons = (text) => html`<p class="pill bad" data-error hidden></p>
 /** Today's date is already there (CRED-08). He says what it cost if it is in dollars, or if it was not the usual (CRED-04, CRED-17). */
 function pay(button) {
   const one = find(button);
+  if (one.debtId) return payBack([owedIn(one)], one.debtId);
   const { cardId, recurringId, month, currency, cents, estimatedCents } = one;
   const isDollars = currency === "USD";
   openSheet(

@@ -271,10 +271,10 @@ export async function updateExpense(session: Session, id: string, input: Record<
   return current ? conflict(current) : notFound;
 }
 
-/** In a debt the detail is a person, so nothing is learned: "cena con Persona" is not a debt. */
+/** In a debt and in what pays one the detail is a person, so nothing is learned: "cena con Persona" is not a debt. */
 function lessons(session: Session, expense: Expense, isDebt: boolean): D1PreparedStatement[] {
-  const { id, version, detail, categoryId } = expense;
-  return detail && categoryId && !isDebt ? learnFrom(session, { id, version, detail, categoryId }, expense.updatedAt) : [];
+  const { id, version, detail, categoryId, shares } = expense;
+  return detail && categoryId && !isDebt && !shares.some(({ settles }) => settles) ? learnFrom(session, { id, version, detail, categoryId }, expense.updatedAt) : [];
 }
 
 // ---------- checking what arrives ----------

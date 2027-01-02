@@ -43,3 +43,15 @@ Inside the month and the payments, through the API, in `test/debts-month.test.ts
 
 **By hand:** the migration that turns the owner of each card into a person was run with SQLite on invented cards: two ways of
 writing one name become one person, and each user keeps their own.
+
+On a phone, in `e2e/debts.spec.ts`:
+
+| Requirement | Test | What it proves |
+| --- | --- | --- |
+| DEBT-01, DEBT-02, DEBT-08 | he records what they owed him from before, and a part comes back | The month does not change until Juan gives it back; undoing leaves it as it was |
+| DEBT-04, DEBT-05 | what he owes with a date is in Vence, and counts in its category when he pays it | Committed in Ropa, then a part is paid, then the rest |
+| DEBT-01, DEBT-06 | he corrects a debt and a name, and pesos and dollars go apart | A name that is taken is refused; what he discards comes back |
+| DEBT-07 | what he bought with Ana's card is there, and is paid in Vence | It has no "Le pagué", so that it is not paid twice |
+| BUD-24, DEBT-05 | at Cobré he says that he had already paid what he owed | It counts in the month that ended, and the dollars with what they cost |
+
+What pays a debt teaches nothing (LRN-01), because its detail is a person: `test/expenses.test.ts`.

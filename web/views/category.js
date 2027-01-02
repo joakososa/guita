@@ -9,6 +9,7 @@ import { attempt, openSheet, render, show, toast } from "../shell.js";
 import { cardOf, categoryOf, changeBudget, data, saveItem, spanOf } from "../store.js";
 import * as loadView from "./load.js";
 import * as month from "./month.js";
+import { nameOf as paymentName } from "./due.js";
 import { bar, figure, lineRow, notOnPhone, orNothing, row, toPay } from "./pieces.js";
 
 export const key = "category";
@@ -64,8 +65,9 @@ function toPayThisMonth() {
   const isMine = ({ kind, categoryId }) => (kind === "charges" ? isCharges : categoryId === id || (id && categoryOf(categoryId)?.parentId === id));
   const mine = paymentsIn(data.payments, spanOf(month.shown())).flatMap((payment) => payment.lines.filter(isMine).map((line) => ({ line, payment })));
   const when = ({ paidOn, dueOn }) => (paidOn ? `pagado el ${shortDay(paidOn)}` : dueOn ? `${dueOn < today() ? "venció" : "vence"} el ${shortDay(dueOn)}` : "sin fecha");
-  return mine.length > 0 && html`<h2 class="sec">Tarjetas y recurrentes</h2>
-    <ul class="list" id="to-pay">${mine.map(({ line, payment }) => html`<li class="item"><span>${line.kind === "charges" ? "Impuestos y cargos" : line.detail}<span class="meta">${[
+  return mine.length > 0 && html`<h2 class="sec">${mine.some(({ line }) => line.kind === "debt") ? "Tarjetas, recurrentes y deudas" : "Tarjetas y recurrentes"}</h2>
+    <ul class="list" id="to-pay">${mine.map(({ line, payment }) => html`<li class="item"><span>${line.kind === "charges" ? "Impuestos y cargos" : line.kind === "debt" ? paymentName(payment) : line.detail}<span class="meta">${[
+      line.kind === "debt" && line.detail,
       line.of > 1 && `Cuota ${line.number} de ${line.of}`,
       cardOf(payment.cardId)?.name,
       when(payment),

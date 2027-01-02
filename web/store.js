@@ -31,6 +31,10 @@ export const data = {
   /** What he has to pay and what he paid (docs/specs/credit.md), and his card rules. */
   payments: [],
   recurring: [],
+  /** The ones he lends to, owes or splits with; what he recorded that is owed, and everything that is, with what is left. */
+  people: [],
+  debts: [],
+  owed: [],
   rules: null,
   /** The last full download, or null (DWN-03). */
   lastDownload: null,
@@ -66,6 +70,7 @@ function setOutbox(items) {
 
 export const categoryOf = (id) => data.categories.find((category) => category.id === id);
 export const cardOf = (id) => data.cards.find((card) => card.id === id);
+export const personOf = (id) => data.people.find((person) => person.id === id);
 
 /** What the rules need to read a phrase. */
 export const context = () => ({
@@ -146,11 +151,14 @@ function withExpenses(expenses) {
 
 /** The numbers again, after something they come from changed. If they do not arrive, they come the next time. */
 async function refreshNumbers() {
-  const [budget, payments] = await Promise.all([
+  const { people, debts, items } = { ...data, items: data.owed };
+  const [budget, payments, known, owed] = await Promise.all([
     data.budget && read(`/api/budgets/${data.budget.id}`).catch(() => data.budget),
     read("/api/payments").catch(() => data.payments),
+    read("/api/people").catch(() => people),
+    read("/api/debts").catch(() => ({ debts, items })),
   ]);
-  Object.assign(data, { budget, payments });
+  Object.assign(data, { budget, payments, people: known, debts: owed.debts, owed: owed.items });
   writeLocal(DATA_KEY, data);
 }
 
@@ -201,10 +209,10 @@ export const refresh = () =>
   inTurn(async () => {
     await sendWaiting();
     const since = data.learnedUntil ? `?since=${encodeURIComponent(data.learnedUntil)}` : "";
-    const [categories, cards, learned, budgets, toComplete, dollar, downloads, payments, recurring, rules] = await Promise.all(
-      ["categories", "cards", `learned${since}`, "budgets", "expenses?state=to_complete", "dollar", "downloads", "payments", "recurring", "card-rules"].map((path) => read(`/api/${path}`)),
+    const [categories, cards, learned, budgets, toComplete, dollar, downloads, payments, recurring, rules, people, owed] = await Promise.all(
+      ["categories", "cards", `learned${since}`, "budgets", "expenses?state=to_complete", "dollar", "downloads", "payments", "recurring", "card-rules", "people", "debts"].map((path) => read(`/api/${path}`)),
     );
-    Object.assign(data, { categories, cards, toComplete, dollar, payments, recurring, rules, lastDownload: downloads.last });
+    Object.assign(data, { categories, cards, toComplete, dollar, payments, recurring, rules, people, debts: owed.debts, owed: owed.items, lastDownload: downloads.last });
     learn(learned);
     await bringMonth(budgets);
     writeLocal(DATA_KEY, data);
@@ -335,6 +343,32 @@ export const savePayment = (method, path, body) =>
     if (![200, 201, 409].includes(status)) throw new Error(answer?.error ?? `The server could not save: ${status}`);
     await refreshNumbers();
     return { ok: status !== 409, current: status === 409 ? answer.current : answer };
+  });
+
+/** An expense that is saved only with the server, because its screen shows what it changes there. @returns {Promise<any>} */
+export const addNow = (body) =>
+  inTurn(async () => {
+    const { status, data: answer } = await api("POST", "/api/expenses", { id: crypto.randomUUID(), ...body, loadedAt: new Date().toISOString() });
+    if (status !== 201 && status !== 200) throw new Error(answer?.error ?? `The server could not save: ${status}`);
+    keep(answer);
+    await refreshNumbers();
+    return answer;
+  });
+
+/** Records or changes what is owed without money having moved (DEBT-04, DEBT-08). @returns {Promise<{ ok: boolean, current: any }>} */
+export const saveDebt = (debt, body) =>
+  inTurn(async () => {
+    const saved = await write("debts", debt, body);
+    await refreshNumbers();
+    return saved;
+  });
+
+/** Corrects a name, also where it says whose a card is. @returns {Promise<{ ok: boolean, current: any }>} */
+export const renamePerson = (person, name) =>
+  inTurn(async () => {
+    const saved = await write("people", person, { name });
+    await Promise.all([bring("people"), bring("cards")]);
+    return saved;
   });
 
 /** The taxes and charges of a statement (CRED-06). */

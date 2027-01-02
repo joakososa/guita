@@ -6,9 +6,10 @@ import { readFigures } from "../rules/phrase.js";
 import { capital, figures, money, shortDay, today } from "../lib/format.js";
 import { html } from "../lib/html.js";
 import { attempt, closeSheet, notice, openSheet, render, toast } from "../shell.js";
-import { changeBudget, data, draftMonth, openMonth, savePayment } from "../store.js";
+import { addNow, changeBudget, data, draftMonth, openMonth, savePayment } from "../store.js";
 import * as build from "./build.js";
-import { nameOf as paymentName } from "./due.js";
+import { payingBack } from "./debts.js";
+import { nameOf as paymentName, owedIn } from "./due.js";
 import { load, nameOf, shown } from "./month.js";
 
 /** Why a month cannot start that day, or null. `startedOn` is when it starts now, if it already exists. */
@@ -79,8 +80,11 @@ function newMonth() {
     attempt(async () => {
       // First, because what is left of the month that ends depends on them.
       for (const one of paid) {
-        const { cardId, recurringId, month, currency, cost } = one;
-        await savePayment("POST", "/api/payments", { id: crypto.randomUUID(), cardId, recurringId, month, currency, paidOn: paidBefore(one, { from, startsOn: startedOn }), pesosCents: cost });
+        const { cardId, recurringId, debtId, month, currency, cents, cost } = one;
+        const paidOn = paidBefore(one, { from, startsOn: startedOn });
+        const rate = cost && { cents: Math.round((cost * 100) / cents), source: "manual", day: paidOn };
+        if (debtId) await addNow(payingBack([owedIn(one)], { cents, date: paidOn, debtId, rate }));
+        else await savePayment("POST", "/api/payments", { id: crypto.randomUUID(), cardId, recurringId, month, currency, paidOn, pesosCents: cost });
       }
       const { current } = await changeBudget("POST", "/api/budgets", { id: crypto.randomUUID(), startedOn, salaryCents });
       build.open(current.id, current);

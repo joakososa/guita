@@ -143,16 +143,19 @@ interface Filter {
   from?: string;
   to?: string;
   method?: Row["payment_method"];
+  /** Only the ones with a part that is with somebody (ADR-0025). */
+  withSomebody?: boolean;
 }
 
 /** From newest to oldest. Without a filter, all the ones that count. */
-export async function listExpenses({ db, userId }: Session, { month, state, from, to, method }: Filter): Promise<Expense[]> {
+export async function listExpenses({ db, userId }: Session, { month, state, from, to, method, withSomebody }: Filter): Promise<Expense[]> {
   const conditions = ["user_id = ?", state === "discarded" ? "discarded_at IS NOT NULL" : "discarded_at IS NULL"];
   if (state === "to_complete") conditions.push(TO_COMPLETE);
   const [first, last] = month ? [`${month}-01`, `${month}-31`] : [from, to];
   if (first) conditions.push("spent_on >= ?");
   if (last) conditions.push("spent_on <= ?");
   if (method) conditions.push("payment_method = ?");
+  if (withSomebody) conditions.push("shares <> '[]'");
   const { results } = await db
     .prepare(`SELECT * FROM expenses WHERE ${conditions.join(" AND ")} ORDER BY spent_on DESC, loaded_at DESC, id`)
     .bind(userId, ...[first, last, method].filter((value) => value !== undefined))

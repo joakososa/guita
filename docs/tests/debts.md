@@ -23,5 +23,16 @@ What is saved, through the API (ADR-0025, People, the parts of an expense and de
 | DEBT-07 | CRED-12, DEBT-07 the owner of a card is one of them, and correcting the name corrects it everywhere | |
 | ADR-0005, ADR-0006, ADR-0019 | a change on an old version is refused… · nobody sees or uses the people of somebody else | |
 
+And in `test/owed.test.ts`:
+
+| Requirement | Test | What it proves |
+| --- | --- | --- |
+| DEBT-01 | DEBT-01, DEBT-04 he records what he owes… · he corrects it, discards it and brings it back · DEBT-01 refuses… *(7)* | What is refused adds nobody |
+| DEBT-02, DEBT-08 | what they owe him from before goes down when it comes back | $40.000 − $15.000 = $25.000 |
+| DEBT-04 | Deuda as the category is the same as none, and only what he owes has one | |
+| DEBT-05, DEBT-06 | a payment can choose its debt | The old one is left, and a debt of another person is refused |
+| DEBT-07 | what he bought with the card of Ana is there too | $60.000, and $40.000 after the first payment |
+| ADR-0005, ADR-0006, ADR-0007, ADR-0019 | repeated, out of date, and recorded · nobody sees or changes the debts of somebody else | |
+
 **By hand:** the migration that turns the owner of each card into a person was run with SQLite on invented cards: two ways of
 writing one name become one person, and each user keeps their own.

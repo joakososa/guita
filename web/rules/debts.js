@@ -71,7 +71,11 @@ export function debtsOf({ expenses, debts }) {
     ...{ currency, date: expense.date, dueOn: null, cents: Math.abs(cents), leftCents: Math.abs(cents) },
   });
   const items = byDate([
-    ...debts.map(({ amount, ...debt }) => /** @type {Item} */ ({ from: "debt", ...debt, currency: amount.currency, cents: amount.cents, leftCents: amount.cents })),
+    ...debts.map(({ id, personId, side, detail, categoryId, amount: { cents, currency }, date, dueOn }) => {
+      /** @type {Item} */
+      const item = { from: "debt", id, personId, side, detail, categoryId, currency, date, dueOn, cents, leftCents: cents };
+      return item;
+    }),
     ...moved.filter(({ settles }) => !settles).map((share) => itemOf(share, share.cents)),
   ]);
 

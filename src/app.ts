@@ -2,6 +2,7 @@ import { Hono, type Context } from "hono";
 import type { JWTVerifyGetKey } from "jose";
 import { requireAccess, type AccessBindings, type AccessIdentity } from "./core/access";
 import { addEstimate, createBudget, getBudget, listBudgets, updateBudget } from "./budgets";
+import { createDebt, updateDebt, whatIsOwed } from "./debts";
 import { currentDollar, type Fetch } from "./dollar";
 import { downloadEverything, expensesSheet, lastDownload } from "./downloads";
 import { createExpense, findExpenses, monthTotals, updateExpense } from "./expenses";
@@ -88,6 +89,20 @@ export function createApp(deps: AppDeps) {
     const body = await readJson(c.req.raw);
     if (!body) return c.json({ error: "Body must be a JSON object" }, 400);
     return reply(c, await renamePerson(await session(c), c.req.param("id"), body));
+  });
+
+  app.get("/api/debts", async (c) => c.json(await whatIsOwed(await session(c))));
+
+  app.post("/api/debts", async (c) => {
+    const body = await readJson(c.req.raw);
+    if (!body) return c.json({ error: "Body must be a JSON object" }, 400);
+    return reply(c, await createDebt(await session(c), body));
+  });
+
+  app.patch("/api/debts/:id", async (c) => {
+    const body = await readJson(c.req.raw);
+    if (!body) return c.json({ error: "Body must be a JSON object" }, 400);
+    return reply(c, await updateDebt(await session(c), c.req.param("id"), body));
   });
 
   app.get("/api/expenses", async (c) => reply(c, await findExpenses(await session(c), c.req.query())));

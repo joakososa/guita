@@ -35,13 +35,19 @@ export async function checkShares(session: Session, value: unknown, amountCents:
     if (!name) return invalid(personId === undefined ? PERSON_RULE : "that person does not exist");
     if (!Number.isInteger(cents) || Math.sign(cents as number) !== Math.sign(amountCents)) return invalid("cents must be an integer with the sign of the amount");
     if (typeof settles !== "boolean") return invalid("settles must be true or false");
-    if (debtId !== null) return invalid("that debt does not exist");
     const known = people.find((other) => normalize(other.name) === normalize(name));
-    shares.push({ personId: known?.id ?? null, name, cents: cents as number, settles, debtId });
+    shares.push({ personId: known?.id ?? null, name, cents: cents as number, settles, debtId: debtId as string | null });
   }
   if (new Set(shares.map(({ name }) => normalize(name))).size < shares.length) return invalid("each person goes once");
   if (Math.abs(shares.reduce((sum, { cents }) => sum + cents, 0)) > Math.abs(amountCents)) return invalid("the shares are more than the amount");
+  for (const share of shares) if (share.debtId !== null && !(await canPay(session, share))) return invalid("debtId must be a debt with that person that it pays");
   return { ok: true, value: shares };
+}
+
+/** What goes out pays what he owes, and what comes in, what they owe him. */
+async function canPay({ db, userId }: Session, { personId, cents, settles, debtId }: Checked): Promise<boolean> {
+  if (!settles || typeof debtId !== "string" || !personId) return false;
+  return !!(await db.prepare("SELECT id FROM debts WHERE id = ? AND user_id = ? AND person_id = ? AND side = ?").bind(debtId, userId, personId, cents > 0 ? "his" : "theirs").first());
 }
 
 /** With the id of each person; the ones he did not have are added. */

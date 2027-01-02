@@ -2,10 +2,12 @@
 // ADR-0024).
 
 import { addMonths, paymentsOf } from "../web/rules/credit.js";
+import { withParts } from "../web/rules/debts.js";
 import { auditIfChanged } from "./core/audit";
+import { movementsOf, type Movements } from "./debts";
 import { savedRate } from "./dollar";
 import { CENTS_MAX, isDay, isMonth, listExpenses } from "./expenses";
-import { cards } from "./lists";
+import { cards, debtCategoryOf } from "./lists";
 import { listRecurring } from "./recurring";
 import { conflict, idFrom, invalid, notFound, type Result } from "./result";
 import { today } from "./today";
@@ -62,24 +64,28 @@ const fromRow = (row: Row): Mark => ({
 });
 
 /** Everything he has to pay or already paid, by due date. */
-export async function listPayments(session: Session): Promise<Payment[]> {
+export async function listPayments(session: Session, given?: Movements): Promise<Payment[]> {
   const { db, userId } = session;
-  const [itsCards, expenses, recurring, charges, marks, rate] = await Promise.all([
+  const [itsCards, expenses, recurring, charges, marks, rate, { items, chunks }, debtCategoryId] = await Promise.all([
     cards.list(session),
     listExpenses(session, { method: "card" }),
     listRecurring(session),
     db.prepare("SELECT card_id AS cardId, month, cents FROM statement_charges WHERE user_id = ?").bind(userId).all<Charges>(),
     db.prepare("SELECT * FROM payments WHERE user_id = ? AND discarded_at IS NULL").bind(userId).all<Row>(),
     savedRate(db),
+    given ?? movementsOf(session),
+    debtCategoryOf(session),
   ]);
   return paymentsOf({
     cards: itsCards,
-    expenses: expenses.reverse(),
+    expenses: expenses.reverse().map((one) => (one.shares.length ? withParts([one], chunks, debtCategoryId)[0]! : one)),
     recurring,
     charges: charges.results,
     marks: marks.results.map(fromRow),
     until: addMonths(today().slice(0, 7), MONTHS_AHEAD),
     rate,
+    // What he owes with a date; what others owe him is not a payment of his (DEBT-05).
+    owed: items.flatMap(({ side, dueOn, leftCents, categoryId, ...item }) => (side === "his" && dueOn && leftCents ? [{ ...item, dueOn, leftCents, categoryId: categoryId ?? debtCategoryId }] : [])),
   });
 }
 

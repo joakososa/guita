@@ -54,8 +54,16 @@ import { nameMonth } from "./month.js";
  * @property {string} id
  * @property {number} version
  *
+ * @typedef {object} Due what he owes somebody until a day (DEBT-05)
+ * @property {string} id
+ * @property {string | null} detail
+ * @property {string | null} categoryId
+ * @property {string} dueOn
+ * @property {Currency} currency
+ * @property {number} leftCents
+ *
  * @typedef {object} PaymentLine
- * @property {"purchase" | "recurring" | "charges"} kind
+ * @property {"purchase" | "recurring" | "charges" | "debt"} kind
  * @property {string | null} id
  * @property {string | null} detail
  * @property {string | null} categoryId null for the charges: they go to the category with that role
@@ -69,6 +77,7 @@ import { nameMonth } from "./month.js";
  * @typedef {object} Payment
  * @property {string | null} cardId
  * @property {string | null} recurringId
+ * @property {string | null} debtId paying it is an expense with that person, so it has no mark (ADR-0025)
  * @property {string} month
  * @property {Currency} currency
  * @property {string | null} closesOn
@@ -134,17 +143,18 @@ export function shareOut(total, weights) {
  * @param {{ cardId: string, month: string, cents: number }[]} data.charges taxes and charges he copied (CRED-06)
  * @param {Mark[]} data.marks
  * @param {string} data.until the last month of what repeats
- * @param {{ cents: number } | null} data.rate of today, for what repeats in dollars
+ * @param {{ cents: number } | null} data.rate of today, for what repeats in dollars and what he owes in dollars
+ * @param {Due[]} [data.owed]
  * @returns {Payment[]}
  */
-export function paymentsOf({ cards, expenses, recurring, charges, marks, until, rate }) {
+export function paymentsOf({ cards, expenses, recurring, charges, marks, until, rate, owed = [] }) {
   /** @type {Map<string, Payment>} */
   const payments = new Map();
   const datesOf = new Map(cards.filter(({ dates }) => dates.length).map(({ id, dates }) => [id, dates]));
 
-  /** @param {Pick<Payment, "cardId" | "recurringId" | "month" | "currency">} which @param {{ closesOn: string | null, dueOn: string | null }} days @param {PaymentLine} line */
+  /** @param {Pick<Payment, "cardId" | "recurringId" | "debtId" | "month" | "currency">} which @param {{ closesOn: string | null, dueOn: string | null }} days @param {PaymentLine} line */
   const add = (which, days, line) => {
-    const key = [which.cardId, which.recurringId, which.month, which.currency].join("|");
+    const key = [which.cardId, which.recurringId, which.debtId, which.month, which.currency].join("|");
     const payment = payments.get(key) ?? { ...which, ...days, paidOn: null, mark: null, cents: 0, estimatedCents: 0, pesosCents: 0, lines: [] };
     payment.lines.push(line);
     payments.set(key, payment);
@@ -152,7 +162,7 @@ export function paymentsOf({ cards, expenses, recurring, charges, marks, until, 
   /** @param {string} cardId @param {string} month @param {Currency} currency @param {PaymentLine} line */
   const addToCard = (cardId, month, currency, line) => {
     const { closesOn, dueOn, dollarsOn } = statementIn(month, /** @type {CardDates[]} */ (datesOf.get(cardId)));
-    add({ cardId, recurringId: null, month, currency }, { closesOn, dueOn: currency === "USD" ? dollarsOn : dueOn }, line);
+    add({ cardId, recurringId: null, debtId: null, month, currency }, { closesOn, dueOn: currency === "USD" ? dollarsOn : dueOn }, line);
   };
 
   for (const { id, detail, categoryId, date, amount, pesosCents, payment, installments, fromMonth, parts } of expenses) {
@@ -176,13 +186,19 @@ export function paymentsOf({ cards, expenses, recurring, charges, marks, until, 
       /** @type {PaymentLine} */
       const line = { kind: "recurring", id, detail, categoryId, date: null, number: 1, of: 1, cents, pesosCents };
       if (cardId) addToCard(cardId, month, currency, line);
-      else add({ cardId: null, recurringId: id, month, currency }, { closesOn: null, dueOn: day === null ? null : dayIn(month, day) }, line);
+      else add({ cardId: null, recurringId: id, debtId: null, month, currency }, { closesOn: null, dueOn: day === null ? null : dayIn(month, day) }, line);
     }
   }
 
   for (const { cardId, month, cents } of charges) {
     if (!cents || !datesOf.has(cardId)) continue;
     addToCard(cardId, month, "ARS", { kind: "charges", id: null, detail: null, categoryId: null, date: null, number: 1, of: 1, cents, pesosCents: cents });
+  }
+
+  for (const { id, detail, categoryId, dueOn, currency, leftCents: cents } of owed) {
+    const pesosCents = pesosOf({ amount: { cents, currency }, rate }) ?? 0;
+    const line = { id, detail, categoryId, date: null, number: 1, of: 1, cents, pesosCents };
+    add({ cardId: null, recurringId: null, debtId: id, month: dueOn.slice(0, 7), currency }, { closesOn: null, dueOn }, { kind: "debt", ...line });
   }
 
   for (const payment of payments.values()) {

@@ -2,8 +2,10 @@
 // web/rules/month.js; here is what is saved and what is refused.
 
 import { countedIn } from "../web/rules/credit.js";
+import { withParts } from "../web/rules/debts.js";
 import { lastDay, leftOver, leftToShare, linesOf, suggestionOf } from "../web/rules/month.js";
 import { auditIfChanged } from "./core/audit";
+import { movementsOf, type Movements } from "./debts";
 import { CENTS_MAX, isDay, listExpenses } from "./expenses";
 import { incomesOf, type Income } from "./incomes";
 import { categories } from "./lists";
@@ -140,7 +142,7 @@ interface Numbers {
  * What was planned, spent and has to be paid in each category from the day a month started. `months` are the ones that had
  * started by then: what is not paid goes to the last one (CRED-19).
  */
-async function numbersFrom(session: Session, one: Saved, to: string | null, payments: Payment[], months: Saved[]): Promise<Numbers> {
+async function numbersFrom(session: Session, one: Saved, to: string | null, payments: Payment[], months: Saved[], { chunks }: Movements): Promise<Numbers> {
   const [itsCategories, estimates, expenses] = await Promise.all([
     categories.list(session),
     estimatesOf(session, one.id),
@@ -152,9 +154,10 @@ async function numbersFrom(session: Session, one: Saved, to: string | null, paym
     months,
     chargesId: itsCategories.find(({ role }) => role === "card_charges")?.id ?? null,
   };
+  const counted = withParts(expenses, chunks, itsCategories.find(({ role }) => role === "debt")?.id ?? null);
   const ofCards = countedIn(payments.filter(({ cardId }) => cardId), month);
   return {
-    lines: linesOf({ categories: itsCategories, estimates, expenses, payments: countedIn(payments, month) }),
+    lines: linesOf({ categories: itsCategories, estimates, expenses: counted, payments: countedIn(payments, month) }),
     cardsDueCents: ofCards.reduce((total, { pesosCents }) => total + pesosCents, 0),
   };
 }
@@ -171,12 +174,13 @@ async function withNumbers(session: Session, one: Saved): Promise<Budget> {
   const all = await listBudgets(session);
   const endsOn = all.find(({ id }) => id === one.id)?.endsOn ?? null;
   const previous = previousOf(all, one.startedOn);
-  const payments = await listPayments(session);
+  const movements = await movementsOf(session);
+  const payments = await listPayments(session, movements);
   const months = startedWith(all, one);
   const [{ lines, cardsDueCents }, incomes, before, previousIncomes] = await Promise.all([
-    numbersFrom(session, one, endsOn, payments, months),
+    numbersFrom(session, one, endsOn, payments, months, movements),
     incomesOf(session, one.id),
-    previous ? numbersFrom(session, previous, dayBefore(one.startedOn), payments, months) : null,
+    previous ? numbersFrom(session, previous, dayBefore(one.startedOn), payments, months, movements) : null,
     previous ? incomesOf(session, previous.id) : [],
   ]);
   const money = { ...one, incomes };
@@ -232,11 +236,12 @@ export async function createBudget(session: Session, input: Input): Promise<Resu
 /** One estimate per category or sub-category in use that has something to suggest, at least what it has to pay (BUD-21). */
 async function suggestions(session: Session, one: Saved, all: Saved[]): Promise<Estimate[]> {
   const previous = previousOf(all, one.startedOn);
-  const payments = await listPayments(session);
+  const movements = await movementsOf(session);
+  const payments = await listPayments(session, movements);
   const months = startedWith(all, one);
   const [its, before, itsCategories] = await Promise.all([
-    numbersFrom(session, one, null, payments, months),
-    previous ? numbersFrom(session, previous, dayBefore(one.startedOn), payments, months) : null,
+    numbersFrom(session, one, null, payments, months, movements),
+    previous ? numbersFrom(session, previous, dayBefore(one.startedOn), payments, months, movements) : null,
     categories.list(session),
   ]);
   const [now, past] = [its.lines, before?.lines ?? []].map((groups) => {

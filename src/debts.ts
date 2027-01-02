@@ -1,14 +1,11 @@
 // What he owes and what others owe him (docs/specs/debts.md, ADR-0025). Here only what moved no money is saved; what is left
 // of everything is calculated by web/rules/debts.js.
 
-import { cardDebtsOf, debtsOf } from "../web/rules/debts.js";
+import { debtsOf } from "../web/rules/debts.js";
 import { auditIfChanged } from "./core/audit";
 import { CENTS_MAX, isDay, listExpenses } from "./expenses";
-import { cards } from "./lists";
-import { listPayments } from "./payments";
 import { listPeople, PERSON_RULE, personName, personNamed } from "./people";
 import { conflict, idFrom, invalid, notFound, type Result } from "./result";
-import { today } from "./today";
 import type { Session } from "./users";
 
 const DETAIL_MAX = 200;
@@ -84,11 +81,12 @@ export async function listDebts({ db, userId }: Session): Promise<Debt[]> {
   return results.map(fromRow);
 }
 
-/** What he recorded, and everything that is owed with what is left of each thing (DEBT-01, DEBT-02, DEBT-07). */
-export async function whatIsOwed(session: Session) {
-  const [debts, expenses, payments, itsCards] = await Promise.all([listDebts(session), listExpenses(session, { withSomebody: true }), listPayments(session), cards.list(session)]);
-  const { items } = debtsOf({ expenses: expenses.reverse(), debts });
-  return { debts, items: [...items, ...cardDebtsOf(payments, itsCards, today())] };
+export type Movements = ReturnType<typeof debtsOf> & { debts: Debt[] };
+
+/** What he recorded, what is left of each thing, and where each part of an expense with somebody counts (DEBT-02, DEBT-04). */
+export async function movementsOf(session: Session): Promise<Movements> {
+  const [debts, expenses] = await Promise.all([listDebts(session), listExpenses(session, { withSomebody: true })]);
+  return { debts, ...debtsOf({ expenses: expenses.reverse(), debts }) };
 }
 
 async function find({ db, userId }: Session, id: string): Promise<Debt | null> {

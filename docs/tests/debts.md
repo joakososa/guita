@@ -34,5 +34,12 @@ And in `test/owed.test.ts`:
 | DEBT-07 | what he bought with the card of Ana is there too | $60.000, and $40.000 after the first payment |
 | ADR-0005, ADR-0006, ADR-0007, ADR-0019 | repeated, out of date, and recorded · nobody sees or changes the debts of somebody else | |
 
+Inside the month and the payments, through the API, in `test/debts-month.test.ts`:
+
+| Requirement | Test | What it proves |
+| --- | --- | --- |
+| DEBT-04 | a payment of this month reaches what he owes from a previous one | It counts in the category of the debt, although it is from December |
+| DEBT-05 | DEBT-04, DEBT-05 what he owes with a date is committed in its month… · without a date, or if it is owed to him… · DEBT-05, CRED-19 without a category it is committed in Deuda, and if it is late… | Committed until he pays it, and then spent; a partial payment leaves the rest |
+
 **By hand:** the migration that turns the owner of each card into a person was run with SQLite on invented cards: two ways of
 writing one name become one person, and each user keeps their own.

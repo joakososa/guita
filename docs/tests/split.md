@@ -15,3 +15,10 @@ What is saved, through the API, in `test/people.test.ts`:
 | Requirement | Test | What it proves |
 | --- | --- | --- |
 | EXP-05 | EXP-05, DEBT-01 naming somebody… · an expense without parts is all his, and he can add, change or take them out · EXP-05 refuses… *(10)* · the parts cannot be left above an amount he corrects… | The parts are never more than the whole, and an expense that is refused adds nobody |
+
+Inside the month, through the API, in `test/debts-month.test.ts`:
+
+| Requirement | Test | What it proves |
+| --- | --- | --- |
+| EXP-05 | EXP-05 a split dinner counts his part in its category and the others in Deuda | And Deuda goes down when one of them gives it back |
+| EXP-07 | EXP-07 a split dinner with a card counts when he pays the statement, and it is still one purchase | |

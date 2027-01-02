@@ -187,6 +187,9 @@ export const categories: List<Category> = listOf<Category>({
   insideOf: async (session, { id }) => (await categories.list(session)).filter(({ parentId }) => parentId === id),
 });
 
+/** The one where debts count (CAT-06). */
+export const debtCategoryOf = ({ db, userId }: Session) => db.prepare("SELECT id FROM categories WHERE user_id = ? AND role = 'debt'").bind(userId).first<string>("id");
+
 async function categoryExtra(session: Session, id: string, input: Input, before: Category | null): Promise<Result<Partial<Category> | undefined>> {
   if (before && [input.color, input.parentId, input.keywords, input.paced].every((value) => value === undefined)) return { ok: true, value: undefined };
   const paced = input.paced ?? before?.paced ?? true;

@@ -3,7 +3,7 @@
 openapi: 3.1.0
 info:
   title: guita
-  version: 2.5.0
+  version: 2.6.0
   description: >-
     Private API of the app. Every answer only has rows of whoever is logged in (ADR-0019). Behind Cloudflare Access: the
     browser sends the Access session and Access adds `Cf-Access-Jwt-Assertion`, which the Worker verifies again (ADR-0004,
@@ -1590,14 +1590,15 @@ components:
         error: { type: string }
         current: { $ref: "#/components/schemas/Recurring" }
     Payment:
-      description: "Calculated each time (`web/rules/credit.js`, ADR-0018): a statement, in pesos or in dollars, or a recurring expense."
+      description: "Calculated each time (`web/rules/credit.js`, ADR-0018): a statement, in pesos or in dollars, a recurring expense, or what he owes until a day (DEBT-05)."
       type: object
-      required: [cardId, recurringId, month, currency, closesOn, dueOn, paidOn, mark, cents, estimatedCents, pesosCents, lines]
+      required: [cardId, recurringId, debtId, month, currency, closesOn, dueOn, paidOn, mark, cents, estimatedCents, pesosCents, lines]
       additionalProperties: false
       properties:
         cardId: { type: [string, "null"], format: uuid }
         recurringId: { type: [string, "null"], format: uuid }
-        month: { type: string, pattern: "^[0-9]{4}-[0-9]{2}$", description: "The one the statement closes in, or the one of the recurring expense" }
+        debtId: { type: [string, "null"], format: uuid, description: "What he owes until a day; he pays it with an expense whose `shares` say this debt, and then it is not here" }
+        month: { type: string, pattern: "^[0-9]{4}-[0-9]{2}$", description: "The one the statement closes in, or the one it is due in" }
         currency: { enum: [ARS, USD] }
         closesOn: { type: [string, "null"], format: date }
         dueOn: { type: [string, "null"], format: date, description: "Null without a date (CRED-03)" }
@@ -1621,8 +1622,8 @@ components:
       required: [kind, id, detail, categoryId, date, number, of, cents, pesosCents]
       additionalProperties: false
       properties:
-        kind: { enum: [purchase, recurring, charges] }
-        id: { type: [string, "null"], format: uuid, description: Of the expense or of the recurring one }
+        kind: { enum: [purchase, recurring, charges, debt] }
+        id: { type: [string, "null"], format: uuid, description: "Of the expense, of the recurring one or of the debt" }
         detail: { type: [string, "null"] }
         categoryId: { type: [string, "null"], format: uuid, description: "Null in the charges, which go to Cargos de tarjeta, and in what has no category yet" }
         date: { type: [string, "null"], format: date, description: The day of the purchase }
@@ -1630,6 +1631,17 @@ components:
         of: { type: integer, minimum: 1 }
         cents: { type: integer, description: In the currency of the payment }
         pesosCents: { type: integer }
+        parts:
+          description: "Only in a purchase with a part that is with somebody: where it counts, in the amounts of the whole purchase (EXP-07)"
+          type: array
+          items:
+            type: object
+            required: [categoryId, cents, pesosCents]
+            additionalProperties: false
+            properties:
+              categoryId: { type: [string, "null"], format: uuid }
+              cents: { type: integer }
+              pesosCents: { type: integer }
     PaymentMark:
       type: object
       required: [id, cardId, recurringId, month, currency, paidOn, pesosCents, version, discardedAt]

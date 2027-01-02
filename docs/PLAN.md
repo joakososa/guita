@@ -56,10 +56,12 @@ Goal, not a promise: deliveries 1 and 2 by 2027-01-04, the first payday of the y
 | 17c | The same: recurring expenses, "Se repite cada mes" and the instalments from before Guita | Done (#36, 2026-12-31) | 17b |
 | 17d | The same: Vence and the statement of a card (VIEW-05, VIEW-09, CRED-05, CRED-06, CRED-08) | Done (#37, 2026-12-31) | 17c |
 | 17 | The same: "Cobré" with what was not marked (BUD-24). **Delivery 3 in use** | Done (#38, 2026-12-31) | 17d |
-| 18 | Specs and contracts of delivery 4 | To do | 14 |
+| 18 | Specs of debts and split expenses (approved 2027-01-02); the contracts go with the code of 19 | In review | 14 |
+| 18b | Specs of the savings goals (approved 2027-01-02) | To do | 14 |
+| 18c | Spec of "¿Lo compro?" (BUY-02 waits for Joaquin) | To do | 14 |
 | 19 | Debts and splitting an expense | To do | 17, 18 |
-| 20 | Savings goals | To do | 13, 18 |
-| 21 | "¿Lo compro?" **Delivery 4 in use** | To do | 15b, 17, 18, 20 |
+| 20 | Savings goals | To do | 13, 18b |
+| 21 | "¿Lo compro?" **Delivery 4 in use** | To do | 15b, 17, 18c, 20 |
 | 22 | MCP connector for Claude, with its own tools | To do | 19, 20 |
 | 23 | Trial of push notifications on Joaquin's Android | To do | 9 |
 | 24 | Due date reminders | To do | 17, 23 |

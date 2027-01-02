@@ -30,6 +30,7 @@ import { nameMonth } from "./month.js";
  * @property {number | null} pesosCents
  * @property {{ method: "account" | "cash" | "card", cardId?: string | null }} payment
  * @property {number} installments
+ * @property {{ categoryId: string | null, cents: number }[]} [parts] where it counts, if a part is with somebody (EXP-07)
  * @property {string | null} [fromMonth] the first statement of the instalments that come from before Guita (CRED-14)
  *
  * @typedef {object} Recurring
@@ -63,6 +64,7 @@ import { nameMonth } from "./month.js";
  * @property {number} of
  * @property {number} cents in the currency of the payment
  * @property {number} pesosCents
+ * @property {{ categoryId: string | null, cents: number }[]} [parts] the ones of the purchase
  *
  * @typedef {object} Payment
  * @property {string | null} cardId
@@ -117,9 +119,9 @@ export function installmentsOf(cents, count) {
 }
 
 /** A total in parts as large as each one weighs, without losing a cent (CRED-15). @param {number} total @param {number[]} weights */
-function shareOut(total, weights) {
+export function shareOut(total, weights) {
   const all = weights.reduce((sum, one) => sum + one, 0);
-  const parts = weights.map((one) => (all ? Math.floor((total * one) / all) : 0));
+  const parts = weights.map((one) => (all ? Math.trunc((total * one) / all) : 0));
   return parts.map((part, index) => (index ? part : total - parts.slice(1).reduce((sum, one) => sum + one, 0)));
 }
 
@@ -153,14 +155,14 @@ export function paymentsOf({ cards, expenses, recurring, charges, marks, until, 
     add({ cardId, recurringId: null, month, currency }, { closesOn, dueOn: currency === "USD" ? dollarsOn : dueOn }, line);
   };
 
-  for (const { id, detail, categoryId, date, amount, pesosCents, payment, installments, fromMonth } of expenses) {
+  for (const { id, detail, categoryId, date, amount, pesosCents, payment, installments, fromMonth, parts } of expenses) {
     const dates = payment.cardId ? datesOf.get(payment.cardId) : undefined;
     if (payment.method !== "card" || !payment.cardId || !dates || !amount) continue;
     const first = fromMonth ?? statementOf(date, dates).month;
     const own = installmentsOf(amount.cents, installments);
     const inPesos = installmentsOf(pesosCents ?? 0, installments);
     for (const [index, cents] of own.entries()) {
-      const line = { id, detail, categoryId, date, number: index + 1, of: own.length, cents, pesosCents: inPesos[index] ?? 0 };
+      const line = { id, detail, categoryId, date, number: index + 1, of: own.length, cents, pesosCents: inPesos[index] ?? 0, ...(parts && { parts }) };
       addToCard(payment.cardId, addMonths(first, index), amount.currency, { kind: "purchase", ...line });
     }
   }
@@ -234,7 +236,12 @@ export const paymentsIn = (payments, { from, to, months }) =>
  */
 export const countedIn = (payments, { chargesId, ...span }) =>
   paymentsIn(payments, span).flatMap(({ lines, paidOn }) =>
-    lines.map(({ kind, categoryId, pesosCents }) => ({ categoryId: kind === "charges" ? chargesId : categoryId, pesosCents, paid: paidOn !== null })),
+    lines.flatMap(({ kind, categoryId, pesosCents, parts }) => {
+      const paid = paidOn !== null;
+      if (!parts) return [{ categoryId: kind === "charges" ? chargesId : categoryId, pesosCents, paid }];
+      const shared = shareOut(pesosCents, parts.map(({ cents }) => cents));
+      return parts.map((part, index) => ({ categoryId: part.categoryId, pesosCents: shared[index] ?? 0, paid }));
+    }),
   );
 
 const nextDay = (/** @type {string} */ day, count = 1) => new Date(Date.parse(`${day}T00:00:00Z`) + count * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);

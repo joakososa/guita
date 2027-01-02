@@ -9,7 +9,8 @@ const MARGIN = 1.1;
 
 /**
  * @typedef {{ id: string, name: string, parentId?: string | null, role?: string | null, archivedAt?: string | null, paced?: boolean }} Category
- * @typedef {{ categoryId: string | null, pesosCents: number | null, payment: { method: "account" | "cash" | "card" } }} Expense
+ * @typedef {{ categoryId: string | null, pesosCents: number | null, payment: { method: "account" | "cash" | "card" }, parts?: { categoryId: string | null, pesosCents: number }[] }} Expense
+ *   `parts` is where it counts, if a part is with somebody (EXP-05)
  *
  * @typedef {object} Estimate one he put, oldest first; an adjustment is another one (BUD-04)
  * @property {string} categoryId
@@ -98,9 +99,9 @@ export function linesOf({ categories, estimates, expenses, payments = [] }) {
   });
   /** @type {Map<string | null, number>} */
   const spent = new Map(fixed);
-  for (const { categoryId, pesosCents, payment } of expenses) {
+  for (const { payment, parts, ...whole } of expenses) {
     if (payment.method === "card") continue; // it counts when it is paid (BUD-17)
-    spent.set(categoryId, (spent.get(categoryId) ?? 0) + (pesosCents ?? 0));
+    for (const { categoryId, pesosCents } of parts ?? [whole]) spent.set(categoryId, (spent.get(categoryId) ?? 0) + (pesosCents ?? 0));
   }
 
   /** @returns {Line} @param {string | null} categoryId */

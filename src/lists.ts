@@ -5,6 +5,7 @@
 import { normalize } from "../web/rules/learned.js";
 import { auditIfChanged } from "./core/audit";
 import { isMonth } from "./expenses";
+import { PERSON_RULE, personName, personNamed } from "./people";
 import { conflict, idFrom, invalid, notFound, type Result } from "./result";
 import type { Session } from "./users";
 
@@ -32,6 +33,7 @@ export interface CardDates {
 export interface Card extends Item {
   /** Whose it is, if it is not his (CRED-12). */
   owner: string | null;
+  ownerId: string | null;
   /** Oldest first. */
   dates: CardDates[];
 }
@@ -57,6 +59,7 @@ interface Row {
 
 interface CardRow extends Row {
   owner: string | null;
+  owner_id: string | null;
   dates: string;
 }
 
@@ -104,8 +107,8 @@ const itemFrom = (row: Row): Item => ({
 });
 
 function cardFrom(row: Row): Card {
-  const { owner, dates } = row as CardRow;
-  return { ...itemFrom(row), owner, dates: JSON.parse(dates) as CardDates[] };
+  const { owner, owner_id, dates } = row as CardRow;
+  return { ...itemFrom(row), owner, ownerId: owner_id, dates: JSON.parse(dates) as CardDates[] };
 }
 
 function categoryFrom(row: Row): Category {
@@ -115,32 +118,34 @@ function categoryFrom(row: Row): Category {
 
 export const cards = listOf<Card>({
   table: "cards",
-  select: `SELECT c.*, (
+  select: `SELECT c.*, p.name AS owner, (
       SELECT json_group_array(json_object('from', d.from_month, 'closingDay', d.closing_day, 'dueDay', d.due_day, 'dollarsDay', d.dollars_day))
       FROM (SELECT * FROM card_dates WHERE card_id = c.id ORDER BY from_month) d
-    ) AS dates FROM cards c`,
+    ) AS dates FROM cards c LEFT JOIN people p ON p.id = c.owner_id`,
   fromRow: cardFrom,
-  blank: { owner: null, dates: [] },
-  extraOf: async (_session, _id, input, before) => cardExtra(input, before),
-  columnsOf: ({ owner }) => ({ owner }),
+  blank: { owner: null, ownerId: null, dates: [] },
+  extraOf: (session, _id, input, before) => cardExtra(session, input, before),
+  columnsOf: ({ ownerId }) => ({ owner_id: ownerId }),
   restOf: datesOf,
   insideOf: async () => [],
 });
 
-function cardExtra(input: Input, before: Card | null): Result<Partial<Card> | undefined> {
+async function cardExtra(session: Session, input: Input, before: Card | null): Promise<Result<Partial<Card> | undefined>> {
   if (input.owner === undefined && input.dates === undefined) return { ok: true, value: undefined };
   const extra: Partial<Card> = {};
-  if (input.owner !== undefined) {
-    const owner = input.owner === null ? null : nameFrom(input.owner);
-    if (input.owner !== null && !owner) return invalid(`owner must be null or have between 1 and ${NAME_MAX} characters`);
-    extra.owner = owner;
-  }
+  const owner = input.owner == null ? null : personName(input.owner);
+  if (input.owner != null && !owner) return invalid(`owner must be null, or ${PERSON_RULE}`);
   if (input.dates !== undefined) {
     const dates = cardDatesFrom(input.dates);
     if (!dates) return invalid("dates must have from (a month), closingDay, dueDay and maybe dollarsDay between them");
     const earlier = before?.dates ?? [];
     if (earlier.some(({ from }) => from > dates.from)) return invalid("its dates changed again after that month");
     extra.dates = [...earlier.filter(({ from }) => from !== dates.from), dates];
+  }
+  // At the end: a card that is refused adds nobody.
+  if (input.owner !== undefined) {
+    const person = owner ? await personNamed(session, owner) : null;
+    Object.assign(extra, { owner: person?.name ?? null, ownerId: person?.id ?? null });
   }
   return { ok: true, value: extra };
 }

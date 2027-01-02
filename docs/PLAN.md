@@ -61,7 +61,10 @@ Goal, not a promise: deliveries 1 and 2 by 2027-01-04, the first payday of the y
 | 18c | Spec of "¿Lo compro?" (approved 2027-01-02) | In review | 14 |
 | 19a | The phrase understands the parts of an expense and who a debt is with (PHR-14, DEBT-01) | In review | 18 |
 | 19b | Debt rules: how much each person owes, and where each payment counts | In review | 18 |
-| 19 | Debts and splitting an expense: data and screens | To do | 17, 19a, 19b |
+| 19c | People and the part of an expense that is with somebody: ADR-0025 (approved 2027-01-02), database and API | In review | 18 |
+| 19d | Debts without money having moved (DEBT-04, DEBT-08): database and API, and "le debo" passes to them | To do | 19b, 19c |
+| 19e | Each part in its category, and debts with a date in the budget and the payments (EXP-07, DEBT-05) | To do | 19d |
+| 19 | Debts and splitting an expense: screens | To do | 17, 19a, 19e |
 | 20 | Savings goals | To do | 13, 18b |
 | 21 | "¿Lo compro?" **Delivery 4 in use** | To do | 15b, 17, 18c, 20 |
 | 22 | MCP connector for Claude, with its own tools | To do | 19, 20 |

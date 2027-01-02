@@ -5,6 +5,7 @@ import { pesosOf } from "../web/rules/expense.js";
 import { auditIfChanged } from "./core/audit";
 import { learnFrom } from "./learned";
 import { conflict, idFrom, invalid, notFound, type Result } from "./result";
+import { checkShares, savedShares, type Share } from "./shares";
 import type { Session } from "./users";
 
 const PHRASE_MAX = 500;
@@ -29,6 +30,8 @@ interface Data {
   installments: number;
   /** YYYY-MM: the first statement of the instalments that come from before Guita (CRED-14). */
   fromMonth: string | null;
+  /** What is with somebody; the rest is his (EXP-05). */
+  shares: Share[];
 }
 
 export interface Expense extends Data {
@@ -59,6 +62,7 @@ interface Row {
   card_id: string | null;
   installments: number;
   from_month: string | null;
+  shares: string;
   loaded_at: string;
   created_at: string;
   updated_at: string;
@@ -79,6 +83,7 @@ const fromRow = (row: Row): Expense => ({
   payment: row.payment_method === "card" ? { method: "card", cardId: row.card_id } : { method: row.payment_method },
   installments: row.installments,
   fromMonth: row.from_month,
+  shares: JSON.parse(row.shares) as Share[],
   loadedAt: row.loaded_at,
   createdAt: row.created_at,
   updatedAt: row.updated_at,
@@ -103,6 +108,7 @@ const toColumns = (expense: Expense) => ({
   card_id: expense.payment.method === "card" ? expense.payment.cardId : null,
   installments: expense.installments,
   from_month: expense.fromMonth,
+  shares: JSON.stringify(expense.shares),
   updated_at: expense.updatedAt,
   discarded_at: expense.discardedAt,
 });
@@ -179,6 +185,7 @@ export async function createExpense(session: Session, input: Record<string, unkn
     payment: { method: "account" },
     installments: 1,
     fromMonth: null,
+    shares: [],
   });
   if (!read.ok) return read;
 
@@ -208,7 +215,7 @@ export async function createExpense(session: Session, input: Record<string, unkn
   return existing.phrase === expense.phrase && existing.loadedAt === expense.loadedAt ? { ok: true, value: existing } : conflict(existing);
 }
 
-const CHANGEABLE = ["phrase", "kind", "detail", "amount", "rate", "categoryId", "date", "payment", "installments", "fromMonth", "discarded"];
+const CHANGEABLE = ["phrase", "kind", "detail", "amount", "rate", "categoryId", "date", "payment", "installments", "fromMonth", "shares", "discarded"];
 
 /** Changes what is sent and leaves the rest; `discarded` discards or restores (MOV-02). */
 export async function updateExpense(session: Session, id: string, input: Record<string, unknown>): Promise<Result<Expense>> {
@@ -272,7 +279,8 @@ function lessons(session: Session, expense: Expense, isDebt: boolean): D1Prepare
 type Read = { ok: true; data: Data; isDebt: boolean } | Invalid;
 
 /** `base` with what was sent on top, or what is wrong with it. */
-async function readData({ db, userId }: Session, input: Record<string, unknown>, base: Data): Promise<Read> {
+async function readData(session: Session, input: Record<string, unknown>, base: Data): Promise<Read> {
+  const { db, userId } = session;
   const pick = <K extends keyof Data>(key: K): unknown => (input[key] === undefined ? base[key] : input[key]);
 
   const kind = pick("kind");
@@ -327,8 +335,12 @@ async function readData({ db, userId }: Session, input: Record<string, unknown>,
     payment: payment.method === "card" ? { method: "card", cardId: cardId as string | null } : { method: payment.method },
     installments,
     fromMonth,
+    shares: [],
   };
   if (!Number.isSafeInteger(pesosOf(data) ?? 0)) return invalid("the amount is too large");
+  const shares = await checkShares(session, pick("shares"), data.amount?.cents ?? null);
+  if (!shares.ok) return shares;
+  data.shares = await savedShares(session, shares.value);
   return { ok: true, data, isDebt: category?.role === "debt" };
 }
 

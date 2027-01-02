@@ -8,6 +8,7 @@ import { createExpense, findExpenses, monthTotals, updateExpense } from "./expen
 import { addIncome, updateIncome } from "./incomes";
 import { forget, listLearned } from "./learned";
 import { cards, categories } from "./lists";
+import { listPeople, renamePerson } from "./people";
 import { createRecurring, listRecurring, updateRecurring } from "./recurring";
 import { getCardRules, updateCardRules } from "./card-rules";
 import { listPayments, markPayment, setCharges, updatePayment } from "./payments";
@@ -80,6 +81,14 @@ export function createApp(deps: AppDeps) {
       return reply(c, await list.update(await session(c), c.req.param("id"), body));
     });
   }
+
+  app.get("/api/people", async (c) => c.json(await listPeople(await session(c))));
+
+  app.patch("/api/people/:id", async (c) => {
+    const body = await readJson(c.req.raw);
+    if (!body) return c.json({ error: "Body must be a JSON object" }, 400);
+    return reply(c, await renamePerson(await session(c), c.req.param("id"), body));
+  });
 
   app.get("/api/expenses", async (c) => reply(c, await findExpenses(await session(c), c.req.query())));
 

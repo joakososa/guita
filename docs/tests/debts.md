@@ -13,3 +13,15 @@ How much each person owes and where each payment counts, in `test/debts.test.ts`
 | DEBT-06 (the oldest first) | DEBT-06 first to the oldest one · unless he marks one of them · pesos and dollars go apart… · what somebody gives back in excess, he owes · whatever is loaded, no cent is lost | The example of the spec, and 200 invented histories |
 | DEBT-07 (somebody else's card) | DEBT-07 it goes down with each payment he marks · what repeats is owed once its statement closed… | $60.000, and $40.000 after the first one |
 | DEBT-08 (what was owed before) | DEBT-08 it moves no money until it comes back | Deuda does not change until Juan gives it back |
+
+What is saved, through the API (ADR-0025, People, the parts of an expense and debts), in `test/people.test.ts`:
+
+| Requirement | Test | What it proves |
+| --- | --- | --- |
+| DEBT-01 | EXP-05, DEBT-01 naming somebody is enough to add them · the same person written in another way is the same one · two people cannot have the same name | "Nicolás" and "nicolas" are one person |
+| DEBT-02 | DEBT-02 what somebody gives back is negative and pays what they owed | |
+| DEBT-07 | CRED-12, DEBT-07 the owner of a card is one of them, and correcting the name corrects it everywhere | |
+| ADR-0005, ADR-0006, ADR-0019 | a change on an old version is refused… · nobody sees or uses the people of somebody else | |
+
+**By hand:** the migration that turns the owner of each card into a person was run with SQLite on invented cards: two ways of
+writing one name become one person, and each user keeps their own.

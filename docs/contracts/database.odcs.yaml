@@ -5,7 +5,7 @@ apiVersion: v3.2.0
 kind: DataContract
 id: guita-d1
 name: guita
-version: 2.6.0
+version: 2.7.0
 status: active
 description:
   purpose: >-
@@ -175,6 +175,70 @@ schema:
         customProperties:
           - property: default
             value: "1"
+  - name: people
+    physicalName: people
+    physicalType: table
+    logicalType: object
+    description: >-
+      Who he lends to, owes or splits expenses with (DEBT-01, ADR-0025, People, the parts of an expense and debts). Naming
+      somebody adds them. How much is left with each one is not here: `web/rules/debts.js` calculates it.
+    customProperties:
+      - property: indexes
+        value:
+          - name: people_name
+            columns: [user_id, name_key]
+            unique: true
+    properties:
+      - name: id
+        physicalType: TEXT
+        logicalType: string
+        primaryKey: true
+        primaryKeyPosition: 1
+        required: true
+        description: >-
+          UUID.
+      - name: user_id
+        physicalType: TEXT
+        logicalType: string
+        required: true
+        description: >-
+          Whose row it is (ADR-0019).
+        customProperties:
+          - property: references
+            value: users.id
+      - name: name
+        physicalType: TEXT
+        logicalType: string
+        required: true
+        description: >-
+          As he calls them.
+      - name: name_key
+        physicalType: TEXT
+        logicalType: string
+        required: true
+        description: >-
+          The name in lower case and without accents: written in two ways, it is the same person.
+      - name: created_at
+        physicalType: TEXT
+        logicalType: string
+        required: true
+        description: >-
+          When the server saved it, ISO 8601 UTC.
+      - name: updated_at
+        physicalType: TEXT
+        logicalType: string
+        required: true
+        description: >-
+          Last change, ISO 8601 UTC.
+      - name: version
+        physicalType: INTEGER
+        logicalType: integer
+        required: true
+        description: >-
+          Starts at 1, +1 on every update (ADR-0005).
+        customProperties:
+          - property: default
+            value: "1"
   - name: cards
     physicalName: cards
     physicalType: table
@@ -246,12 +310,15 @@ schema:
         required: false
         description: >-
           When he archived it; NULL = in use.
-      - name: owner
+      - name: owner_id
         physicalType: TEXT
         logicalType: string
         required: false
         description: >-
           The person it belongs to, if it is not his: what he buys with it is paid to them (CRED-12).
+        customProperties:
+          - property: references
+            value: people.id
   - name: card_dates
     physicalName: card_dates
     physicalType: table
@@ -504,6 +571,17 @@ schema:
         description: >-
           YYYY-MM: the month in which the first statement closes, only for the instalments that come from before Guita
           (CRED-14). In all the others it comes from the date.
+      - name: shares
+        physicalType: TEXT
+        logicalType: string
+        required: true
+        description: >-
+          What is with somebody, a JSON list (EXP-05, ADR-0025): `personId`; `cents`, in the currency of the expense and with
+          its sign; `settles`, true if it pays something that was owed; and `debtId`, the debt he chose to pay, if he did.
+          Each person is there once, and together they are not more than the amount, enforced in code. The rest is his.
+        customProperties:
+          - property: default
+            value: "'[]'"
   - name: recurring
     physicalName: recurring
     physicalType: table

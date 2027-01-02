@@ -25,6 +25,9 @@ invented phrases. Most of them are tables: each row is a phrase and what has to 
 | | PHR-11 reading is immediate even with everything he could learn in ten years | 200 phrases against 90,000 learned rows in less than 2 seconds in total |
 | PHR-12 (lending and owing) | PHR-12 *(4)* · what he owes stays to complete | Lending adds to Deuda, getting it back subtracts, and "le debo" stays to complete |
 | PHR-13 (instalments said by their amount) | PHR-13 *(6)* · in dollars too | "3 cuotas de 20 mil" is $60.000; if he says the total too, it is not added twice |
+| PHR-14 (the parts of a split expense) | PHR-14 *(14)* · the cents that do not divide are his · in dollars and in instalments… · it does not see parts where there are none *(7)* · a person of the parts still says the category · until the app can save the parts… | Each way of saying it gives the part of each person, and the detail is left clean. "3 mil propina" is not a person |
+| DEBT-01, DEBT-02 (who a debt is with) | DEBT-01 *(6)* · paying somebody he owes nothing is an expense like any other | "Le pagué 50 mil a Pablo" pays a debt only if he owes Pablo |
+| DEBT-04, DEBT-05 (what he owes, its category and its date) | DEBT-04, DEBT-05 *(6)* | "Para el 20/2" is the next one, never in the past |
 | ADR-0021 (what the app learns) | ADR-0021 capitals, accents and punctuation do not matter, and the ñ does | How two texts are compared |
 
 **By hand:** what the keyboard's microphone writes on his phone cannot be automated. It is tried with the screens

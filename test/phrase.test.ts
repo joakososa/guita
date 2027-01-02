@@ -524,3 +524,113 @@ describe("ADR-0021 how a text is compared", () => {
     expect(normalize("Ñoquis")).toBe("ñoquis");
   });
 });
+
+/** People he already has; he owes money to Pablo. */
+const people = [{ name: "Juan", isOwed: false }, { name: "Mi hermano", isOwed: false }, { name: "Pablo", isOwed: true }];
+const readWith = (phrase: string, changes: Partial<Context> = {}) => read(phrase, { people, ...changes });
+
+describe("PHR-14 the parts of a split expense", () => {
+  it.each([
+    ["60 mil cena, 20 mil Juan y 20 mil Caro", ["Juan 20000", "Caro 20000"]],
+    ["60 mil cena, Juan 20 mil y Caro 15 mil", ["Juan 20000", "Caro 15000"]],
+    ["60 mil cena, Juan me debe 20 mil", ["Juan 20000"]],
+    ["60 mil cena, Juan y Caro me deben 20 mil cada uno", ["Juan 20000", "Caro 20000"]],
+    ["60 mil cena, 20 mil de juan", ["Juan 20000"]],
+    ["60 cena, 20 Juan y 20 Caro", ["Juan 20000", "Caro 20000"]],
+    ["60 mil cena a medias con Juan", ["Juan 30000"]],
+    ["cena a medias con juan 60 mil", ["Juan 30000"]],
+    ["60 mil cena a medias con mi hermano", ["Mi hermano 30000"]],
+    ["60 mil cena mitad con caro", ["Caro 30000"]],
+    ["60 mil cena entre 3 con Juan y Caro", ["Juan 20000", "Caro 20000"]],
+    ["60 mil cena entre tres con juan y caro", ["Juan 20000", "Caro 20000"]],
+    ["60 mil cena entre 4 con Juan, Caro y Ana", ["Juan 15000", "Caro 15000", "Ana 15000"]],
+    ["60 mil cena entre Juan, Caro y yo", ["Juan 20000", "Caro 20000"]],
+  ])("PHR-14 %s", (phrase, expected) => {
+    // Given an expense he paid for several people
+    // When it is read
+    const result = readWith(phrase);
+    // Then each one has their part, and the amount and the detail are the ones of the whole expense
+    expect(result.shares.map(({ person, cents }) => `${person} ${cents / 100}`)).toEqual(expected);
+    expect(result).toMatchObject({ amount: { cents: 6_000_000, currency: "ARS" }, detail: "Cena" });
+  });
+
+  it("PHR-14 the cents that do not divide are his", () => {
+    // Given an amount that three cannot share evenly
+    // When it is read
+    const result = readWith("100 pesos café entre 3 con Juan y Caro");
+    // Then the others owe the same, and nobody owes a fraction of a cent
+    expect(result.shares.map(({ cents }) => cents)).toEqual([3333, 3333]);
+  });
+
+  it("PHR-14 in dollars and in instalments, the parts are of the total", () => {
+    // Given one in dollars and another one said by its instalments
+    // Then the parts have the currency of the expense, and are of everything he pays
+    expect(readWith("60 dólares cena, 20 Juan")).toMatchObject({ amount: { cents: 6000, currency: "USD" }, shares: [{ person: "Juan", cents: 2000 }] });
+    expect(readWith("zapatillas 3 cuotas de 20 mil tarjeta ciudad a medias con Juan")).toMatchObject({
+      amount: { cents: 6_000_000 }, installments: 3, detail: "Zapatillas", shares: [{ person: "Juan", cents: 3_000_000 }],
+    });
+  });
+
+  it.each([
+    ["14 mil pollo con papas", "Pollo con papas"],
+    ["2 cafés 9 mil", "2 cafés"],
+    ["60 mil cena con Juan", "Cena con Juan"],
+    ["20 mil Juan", "Juan"],
+    ["60 mil cena, 3 mil propina", "Cena, 3 mil propina"],
+    ["30 mil mesa entre 2 sillas", "Mesa entre 2 sillas"],
+    ["20 mil cena, 60 mil Juan", "20 mil cena, Juan"],
+  ])("PHR-14 it does not see parts where there are none: %s", (phrase, detail) => {
+    // Given a phrase that does not split anything
+    // Then there are no parts and the detail says it all
+    expect(readWith(phrase)).toMatchObject({ shares: [], detail });
+  });
+
+  it("PHR-14, CAT-09 a person of the parts still says the category", () => {
+    // Given an invented nickname as a key word
+    const categories = context.categories.map((one) => (one.id === "friends" ? { ...one, keywords: ["Pepi"] } : one));
+    // Then the category comes from it, although the detail no longer names that person
+    expect(readWith("60 mil cena a medias con Pepi", { categories })).toMatchObject({ detail: "Cena", categoryId: "friends", categoryFrom: "keyword" });
+    expect(readWith("60 mil cena a medias con Juan, amigos")).toMatchObject({ detail: "Cena", categoryId: "friends", categoryFrom: "named", shares: [{ person: "Juan" }] });
+  });
+
+  it("PHR-14 until the app can save the parts, the names stay in the detail", () => {
+    // Given a screen that does not know about people
+    // Then nothing he said is lost
+    expect(read("60 mil cena a medias con Juan")).toMatchObject({ detail: "Cena a medias con Juan", shares: [] });
+  });
+});
+
+describe("DEBT-01, DEBT-02 who a debt is with", () => {
+  it.each([
+    ["le presté 30 mil a Caro", 30_000, { kind: "lent", person: "Caro" }],
+    ["Juan me devolvió 15 mil", -15_000, { kind: "returned", person: "Juan" }],
+    ["mi hermano me devolvió 15 mil", -15_000, { kind: "returned", person: "Mi hermano" }],
+    ["Ana me prestó 50 mil", -50_000, { kind: "borrowed", person: "Ana" }],
+    ["le pagué 50 mil a Pablo", 50_000, { kind: "paid", person: "Pablo" }],
+    ["le devolví 50 mil a pablo", 50_000, { kind: "paid", person: "Pablo" }],
+  ])("DEBT-01 %s", (phrase, expected, debt) => {
+    // Given money that moves because of a debt
+    // When it is read
+    const result = readWith(phrase);
+    // Then it says with whom, and what comes in is negative
+    expect(result).toMatchObject({ categoryId: "debt", debt, missing: [] });
+    expect(result.amount?.cents).toBe(expected * 100);
+  });
+
+  it("DEBT-01 paying somebody he owes nothing is an expense like any other", () => {
+    expect(readWith("le pagué 50 mil a Marta")).toMatchObject({ debt: null, categoryId: null });
+  });
+
+  it.each([
+    ["le debo 50 mil a Pablo", { detail: "Le debo a Pablo", categoryId: "debt", dueOn: null }],
+    ["le debo 50 mil a Pablo para el 20/2", { detail: "Le debo a Pablo", categoryId: "debt", dueOn: "2027-02-20" }],
+    ["le debo 50 mil a Pablo para el 10", { detail: "Le debo a Pablo", categoryId: "debt", dueOn: "2027-02-10" }],
+    ["le debo 50 mil a Pablo para el 20 de enero", { detail: "Le debo a Pablo", categoryId: "debt", dueOn: "2027-01-20" }],
+    ["le debo 50 mil a Pablo para el 5/1", { detail: "Le debo a Pablo", categoryId: "debt", dueOn: "2028-01-05" }],
+    ["le debo 50 mil a Pablo de una entrada, amigos", { detail: "Una entrada", categoryId: "friends", dueOn: null }],
+  ])("DEBT-04, DEBT-05 %s", (phrase, expected) => {
+    // Given something he owes, maybe with a date and with what it was
+    // Then the date is never in the past, and it counts as today
+    expect(readWith(phrase)).toMatchObject({ ...expected, date: "2027-01-15", amount: { cents: 5_000_000 }, debt: { kind: "owed", person: "Pablo" } });
+  });
+});

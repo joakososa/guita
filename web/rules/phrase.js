@@ -17,6 +17,8 @@ import { findPhrase, findWords, normalize } from "./learned.js";
  * @property {Card[]} cards
  * @property {import("./learned.js").Learned} learned
  * @property {"ARS" | "USD"} [currency] the one he chose by hand: then the phrase does not decide it
+ * @property {{ name: string, isOwed: boolean }[]} [people] the ones he already has, and whether he owes them. Without it the
+ *   phrase is not split between people, because the one who asks cannot save it
  *
  * @typedef {object} Reading
  * @property {Amount | null} amount negative when somebody gives him money back
@@ -26,8 +28,12 @@ import { findPhrase, findWords, normalize } from "./learned.js";
  * @property {string} date YYYY-MM-DD, never after today
  * @property {Payment} payment
  * @property {number} installments
+ * @property {{ person: string, cents: number }[]} shares what each one owes him of this expense (PHR-14)
+ * @property {Debt | null} debt with whom, if it is not an expense but a debt (DEBT-01)
+ * @property {string | null} dueOn when he has to pay what he owes (DEBT-05)
  * @property {Missing[]} missing what he still has to say; empty when it can be saved as finished
  *
+ * @typedef {{ kind: "lent" | "returned" | "borrowed" | "paid" | "owed", person: string }} Debt
  * @typedef {{ text: string, word: string, start: number, end: number, used: boolean }} Token
  * @typedef {{ from: number, to: number, value: number, marked: boolean, dollars: boolean, exact: boolean }} Candidate
  */
@@ -63,10 +69,13 @@ export function readPhrase(text, context) {
   const tokens = tokenize(text);
   // The order matters: a day or a number of instalments must not be taken for the amount.
   const { installments, eachAt } = takeInstallments(tokens);
+  const dueOn = context.people && tokens.some(({ word }) => word === "debo") ? takeDue(tokens, context.today) : null;
   const date = takeDate(tokens, context.today);
   const payment = takePayment(tokens, context.cards, installments);
+  const parts = context.people ? takeParts(tokens, context, eachAt) : null;
   const amount = takeAmount(tokens, installments, eachAt, context.currency);
-  const debt = takeDebt(tokens);
+  const shares = amount && parts ? sharesOf(parts, amount) : [];
+  const debt = takeDebt(tokens, context.people);
 
   /** @type {Reading} */
   const reading = {
@@ -77,15 +86,22 @@ export function readPhrase(text, context) {
     date,
     payment,
     installments,
+    shares,
+    debt: debt && { kind: debt.kind, person: debt.person },
+    dueOn,
     missing: [],
   };
+  // What he owes can say what it was and its category (DEBT-04); the others are only in Deuda.
+  if (!debt || (debt.kind === "owed" && context.people)) {
+    Object.assign(reading, splitDetailAndCategory(text, tokens, context, shares.map(({ person }) => person)));
+  }
   if (debt) {
-    reading.detail = debt.detail;
-    reading.categoryId = context.categories.find((category) => category.role === "debt")?.id ?? null;
-    reading.categoryFrom = reading.categoryId ? "named" : null;
-    if (amount && debt.kind === "returned") amount.cents = -amount.cents;
-  } else {
-    Object.assign(reading, splitDetailAndCategory(text, tokens, context));
+    reading.detail ||= debt.detail;
+    if (!reading.categoryId) {
+      reading.categoryId = context.categories.find((category) => category.role === "debt")?.id ?? null;
+      reading.categoryFrom = reading.categoryId ? "named" : null;
+    }
+    if (amount && (debt.kind === "returned" || debt.kind === "borrowed")) amount.cents = -amount.cents;
   }
 
   if (!reading.amount) reading.missing.push("amount");
@@ -192,6 +208,21 @@ function takeDate(tokens, today) {
   return today;
 }
 
+/** "para el 20/2", "para el 10", "para el 20 de enero": the next one (DEBT-05). @param {Token[]} tokens @param {string} today */
+function takeDue(tokens, today) {
+  for (let i = 0; i < tokens.length; i++) {
+    if (wordAt(tokens, i) !== "para" || wordAt(tokens, i + 1) !== "el") continue;
+    const [day = "", said] = wordAt(tokens, i + 2).split(" ");
+    if (!/^\d{1,2}$/.test(day)) continue;
+    const named = wordAt(tokens, i + 3) === "de" ? MONTHS.indexOf(wordAt(tokens, i + 4)) + 1 : 0;
+    const date = nextDate(today, Number(day), said ? Number(said) : named || null);
+    if (!date) continue;
+    use(tokens, i, named ? i + 5 : i + 3);
+    return date;
+  }
+  return null;
+}
+
 /** The last real date with that day (and month) that is not after today. @param {string} today @param {number} day @param {number | null} month @returns {string | null} */
 function lastDate(today, day, month) {
   const [year, currentMonth] = /** @type {[number, number]} */ (today.split("-").map(Number));
@@ -201,6 +232,17 @@ function lastDate(today, day, month) {
     const date = new Date(Date.UTC(year, (month ?? currentMonth) - 1 - back, day));
     const iso = date.toISOString().slice(0, 10);
     if (date.getUTCDate() === day && (!month || date.getUTCMonth() === month - 1) && iso <= today) return iso;
+  }
+  return null;
+}
+
+/** The first one that is not before today. @param {string} today @param {number} day @param {number | null} month @returns {string | null} */
+function nextDate(today, day, month) {
+  const [year, currentMonth] = /** @type {[number, number]} */ (today.split("-").map(Number));
+  for (let ahead = 0; ahead <= 96; ahead += month ? 12 : 1) {
+    const date = new Date(Date.UTC(year, (month ?? currentMonth) - 1 + ahead, day));
+    const iso = date.toISOString().slice(0, 10);
+    if (date.getUTCDate() === day && (!month || date.getUTCMonth() === month - 1) && iso >= today) return iso;
   }
   return null;
 }
@@ -282,13 +324,7 @@ function nameLength(tokens, at, name) {
 
 /** @param {Token[]} tokens @param {number} installments @param {number | null} eachAt @param {Amount["currency"]} [chosen] @returns {Amount | null} */
 function takeAmount(tokens, installments, eachAt, chosen) {
-  /** @type {Candidate[]} */
-  const candidates = [];
-  for (let i = 0; i < tokens.length; ) {
-    const candidate = numberAt(tokens, i);
-    if (candidate) candidates.push(candidate);
-    i = candidate ? candidate.to : i + 1;
-  }
+  const candidates = numbersIn(tokens);
   // The one in dollars, then the marked one, then the largest.
   candidates.sort(
     (a, b) => Number(b.dollars) - Number(a.dollars) || Number(b.marked) - Number(a.marked) || b.value - a.value,
@@ -304,6 +340,18 @@ function takeAmount(tokens, installments, eachAt, chosen) {
   const total = each && candidates.find((candidate) => candidate !== each && centsOf(candidate) === cents);
   if (total) use(tokens, total.from, total.to);
   return { cents, currency: inDollars ? "USD" : "ARS" };
+}
+
+/** @param {Token[]} tokens */
+function numbersIn(tokens) {
+  /** @type {Candidate[]} */
+  const candidates = [];
+  for (let i = 0; i < tokens.length; ) {
+    const candidate = numberAt(tokens, i);
+    if (candidate) candidates.push(candidate);
+    i = candidate ? candidate.to : i + 1;
+  }
+  return candidates;
 }
 
 /** A bare number under 100 is in thousands (PHR-02). @param {Candidate} candidate */
@@ -437,40 +485,172 @@ function parseFigures(figures) {
   return Number(parts.join("") + (last === undefined ? "" : `.${last}`));
 }
 
-// ---------- debts, until delivery 4 (PHR-12) ----------
+// ---------- the parts of an expense (PHR-14) ----------
 
-/** @param {Token[]} tokens @returns {{ kind: "lent" | "returned" | "owed", detail: string } | null} */
-function takeDebt(tokens) {
+/**
+ * @typedef {{ equal: number, names: string[] } | { said: { person: string, number: Candidate }[] }} Parts
+ *   in so many equal parts, or the amount he said for each one
+ */
+
+/** @param {Token[]} tokens @param {Context} context @param {number | null} eachAt @returns {Parts | null} */
+function takeParts(tokens, context, eachAt) {
+  return takeEqualParts(tokens, context) ?? takeSaidParts(tokens, context, eachAt);
+}
+
+/** "a medias con Juan", "mitad con Juan", "entre 3 con Juan y Caro", "entre Juan, Caro y yo". @param {Token[]} tokens @param {Context} context @returns {Parts | null} */
+function takeEqualParts(tokens, context) {
+  for (let i = 0; i < tokens.length; i++) {
+    const word = wordAt(tokens, i);
+    const isHalf = word === "medias" || word === "mitad";
+    if (!isHalf && word !== "entre") continue;
+    const count = isHalf ? 0 : smallInteger(wordAt(tokens, i + 1));
+    const at = isHalf || count ? (wordAt(tokens, i + (count ? 2 : 1)) === "con" ? i + (count ? 3 : 2) : -1) : i + 1;
+    const people = at < 0 ? null : peopleAt(tokens, at, context, isHalf || count > 0);
+    // "entre" alone says "and me" at the end: "entre la cocina y el baño" does not split anything.
+    if (!people || (!isHalf && !count && !people.withMe) || (count && count <= people.names.length)) continue;
+    use(tokens, isHalf ? back(tokens, i, ["a", "la"]) : i, people.to);
+    return { equal: count || people.names.length + 1, names: people.names };
+  }
+  return null;
+}
+
+/**
+ * The people named from a position on: "Juan, Caro y mi hermano".
+ * @param {Token[]} tokens @param {number} at @param {Context} context @param {boolean} anyName whether the first one is a
+ *   name even if it is in lower case and new
+ * @returns {{ names: string[], to: number, withMe: boolean } | null}
+ */
+function peopleAt(tokens, at, context, anyName) {
+  /** @type {string[]} */
+  const names = [];
+  let to = at;
+  let withMe = false;
+  for (let i = at; ; i++) {
+    const link = names.length ? (tokens[i - 1]?.word ?? "") : "";
+    if (link === "y" && wordAt(tokens, i) === "yo") {
+      withMe = true;
+      to = i + 1;
+      break;
+    }
+    const person = personAt(tokens, i, context, anyName && link !== ",");
+    if (!person) break;
+    names.push(person.name);
+    to = person.to;
+    i = to;
+    if (!["y", ","].includes(wordAt(tokens, to))) break;
+  }
+  return names.length ? { names, to, withMe } : null;
+}
+
+/**
+ * One he already has, one written with a capital letter or, if `anyName`, any word.
+ * @param {Token[]} tokens @param {number} at @param {Context} context @param {boolean} [anyName]
+ * @returns {{ name: string, to: number } | null}
+ */
+function personAt(tokens, at, { people = [], categories }, anyName = false) {
+  const first = wordAt(tokens, at);
+  for (const { name } of people) {
+    const words = normalize(name).split(" ");
+    if (words.every((word, k) => wordAt(tokens, at + k) === word)) return { name, to: at + words.length };
+  }
+  const text = tokens[at]?.text ?? "";
+  if (!first || !/^\p{L}/u.test(text) || LINKS.has(first)) return null;
+  if (first === "mi") return wordAt(tokens, at + 1) ? { name: `Mi ${tokens[at + 1]?.text}`, to: at + 2 } : null;
+  const isName = anyName || (at > 0 && /^\p{Lu}/u.test(text));
+  return isName && !categories.some(({ name }) => normalize(name) === first) ? { name: capitalize(text), to: at + 1 } : null;
+}
+
+/** "20 mil Juan y 20 mil Caro", "Juan 20 mil", "Juan y Caro me deben 20 mil cada uno". @param {Token[]} tokens @param {Context} context @param {number | null} eachAt @returns {Parts | null} */
+function takeSaidParts(tokens, context, eachAt) {
+  const numbers = numbersIn(tokens).filter(({ from }) => from !== eachAt);
+  if (numbers.length < 2) return null;
+  /** @type {{ person: string, number: Candidate, from: number, to: number }[]} */
+  const said = [];
+  for (const number of numbers) {
+    const before = peopleBefore(tokens, number.from, context);
+    if (before) {
+      const to = wordAt(tokens, number.to) === "cada" ? number.to + 2 : number.to;
+      said.push(...before.names.map((person) => ({ person, number, from: before.from, to })));
+      continue;
+    }
+    const at = ["de", "para", "a"].includes(wordAt(tokens, number.to)) ? number.to + 1 : number.to;
+    const person = personAt(tokens, at, context);
+    if (person) said.push({ person: person.name, number, from: number.from, to: person.to });
+  }
+  // One of the numbers is the whole amount.
+  const dollars = numbers.some((one) => one.dollars);
+  const inCents = (/** @type {Candidate} */ one) => centsOf({ ...one, dollars });
+  const whole = Math.max(...numbers.filter((one) => !said.some(({ number }) => number === one)).map(inCents));
+  if (!said.length || said.reduce((sum, { number }) => sum + inCents(number), 0) > whole) return null;
+  for (const { from, to } of said) use(tokens, wordAt(tokens, from - 1) === "y" ? from - 1 : from, to);
+  return { said };
+}
+
+/** The people right before a number: "Juan", "Juan me debe", "Juan y Caro me deben". @param {Token[]} tokens @param {number} at @param {Context} context */
+function peopleBefore(tokens, at, context) {
+  const end = ["debe", "deben"].includes(wordAt(tokens, at - 1)) ? back(tokens, at - 1, ["me"]) : at;
+  for (let from = 0; from < end; from++) {
+    const isStart = from === 0 || tokens[from - 1]?.used || /^(y|[,.;:])$/.test(tokens[from - 1]?.text ?? "");
+    const people = isStart ? peopleAt(tokens, from, context, end < at) : null;
+    if (people && people.to === end) return { names: people.names, from };
+  }
+  return null;
+}
+
+/** What each one owes him; the cents that do not divide are his. @param {Parts} parts @param {Amount} amount */
+function sharesOf(parts, { cents, currency }) {
+  if ("equal" in parts) return parts.names.map((person) => ({ person, cents: Math.floor(cents / parts.equal) }));
+  return parts.said.map(({ person, number }) => ({ person, cents: centsOf({ ...number, dollars: number.dollars || currency === "USD" }) }));
+}
+
+// ---------- debts (PHR-12, DEBT-01) ----------
+
+/** @param {Token[]} tokens @param {Context["people"]} people @returns {(Debt & { detail: string }) | null} */
+function takeDebt(tokens, people) {
   const left = tokens.filter((token) => !token.used && /^\p{L}/u.test(token.text));
   const words = left.map((token) => token.word);
   /** The person: one word, with "mi" before it if he said so. @param {number} at */
   const person = (at) => {
     const name = left[at];
     if (!name) return "";
-    return name.word === "mi" ? `mi ${left[at + 1]?.text ?? ""}`.trim() : capitalize(name.text);
+    const said = name.word === "mi" ? `Mi ${left[at + 1]?.text ?? ""}`.trim() : capitalize(name.text);
+    return people?.find((one) => normalize(one.name) === normalize(said))?.name ?? said;
   };
+  const inText = (/** @type {string} */ name) => name.replace(/^Mi /, "mi ");
 
-  const lent = words.indexOf("preste");
-  const owed = words.indexOf("debo");
-  if (lent >= 0 || owed >= 0) {
-    const to = person(words.indexOf("a", Math.max(lent, owed)) + 1);
-    if (words.indexOf("a", Math.max(lent, owed)) < 0 || !to) return null;
-    return lent >= 0 ? { kind: "lent", detail: `Préstamo a ${to}` } : { kind: "owed", detail: `Le debo a ${to}` };
+  const given = words.findIndex((word, at) => word === "preste" || word === "debo" || (people && /^(pague|devolvi)$/.test(word) && words[at - 1] === "le"));
+  if (given >= 0) {
+    const at = words.indexOf("a", given) + 1;
+    const to = at ? person(at) : "";
+    if (!to) return null;
+    if (words[given] === "preste") return { kind: "lent", person: to, detail: `Préstamo a ${inText(to)}` };
+    if (words[given] === "debo") {
+      // What is left says what it was: "le debo 50 mil a Pablo [de una entrada]".
+      for (const token of left.slice(back(left, given, ["le"]), given + 1)) token.used = true;
+      for (const token of left.slice(at - 1, words[at] === "mi" ? at + 2 : at + 1)) token.used = true;
+      return { kind: "owed", person: to, detail: `Le debo a ${inText(to)}` };
+    }
+    // Paying somebody he owes nothing is an expense like any other.
+    return people?.some(({ name, isOwed }) => isOwed && name === to) ? { kind: "paid", person: to, detail: `Le pagué a ${inText(to)}` } : null;
   }
-  const returned = words.indexOf("devolvio");
-  if (returned < 1 || words[returned - 1] !== "me") return null;
-  const hasMy = words[returned - 3] === "mi";
-  const by = returned >= 2 ? person(hasMy ? returned - 3 : returned - 2) : person(returned + 1);
-  return by ? { kind: "returned", detail: `Me devolvió ${by}` } : null;
+  const received = words.findIndex((word, at) => (word === "devolvio" || (people && word === "presto")) && words[at - 1] === "me");
+  if (received < 0) return null;
+  const hasMy = words[received - 3] === "mi";
+  const by = received >= 2 ? person(hasMy ? received - 3 : received - 2) : person(received + 1);
+  if (!by) return null;
+  return words[received] === "devolvio"
+    ? { kind: "returned", person: by, detail: `Me devolvió ${inText(by)}` }
+    : { kind: "borrowed", person: by, detail: `Me prestó ${inText(by)}` };
 }
 
 // ---------- detail and category ----------
 
 /**
  * @param {string} text @param {Token[]} tokens @param {Context} context
+ * @param {string[]} [people] the ones of its parts: the detail no longer names them, and his key words may (CAT-09)
  * @returns {Pick<Reading, "detail" | "categoryId" | "categoryFrom">}
  */
-function splitDetailAndCategory(text, tokens, { categories, learned }) {
+function splitDetailAndCategory(text, tokens, { categories, learned }, people = []) {
   let segments = segmentsLeft(tokens);
   const named = takeNamed(segments, categories);
   segments = named?.segments ?? segments;
@@ -481,7 +661,7 @@ function splitDetailAndCategory(text, tokens, { categories, learned }) {
   const phrase = findPhrase(detail, learned, isActive);
   if (phrase) return { detail, categoryId: phrase, categoryFrom: "learned" };
 
-  const padded = ` ${normalize(detail)} `;
+  const padded = ` ${normalize([detail, ...people].join(" "))} `;
   const says = (/** @type {string} */ text) => text !== "" && padded.includes(` ${text} `);
 
   // His key words (CAT-09). With the ones of two categories, the app asks.

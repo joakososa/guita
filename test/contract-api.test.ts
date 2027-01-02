@@ -113,6 +113,26 @@ describe("API contract (docs/contracts/openapi.yaml)", () => {
     await whenRefused([["GET", "/api/people"], ["PATCH", one]]);
   });
 
+  it("/api/debts: every answer matches the contract", async () => {
+    // Given something he owes Ana
+    const [id, categoryId] = [crypto.randomUUID(), crypto.randomUUID()];
+    await call("POST", "/api/categories", { body: { id: categoryId, name: `Deudas ${categoryId.slice(0, 8)}`, color: "#2f6fde" } });
+    const body = { id, person: "Ana", side: "his", detail: "Entrada", amount: { cents: 5_000_000, currency: "ARS" }, categoryId, date: "2027-01-15", dueOn: "2027-02-20" };
+    const one = `/api/debts/${id}`;
+    // When it is recorded, repeated, listed, changed or sent wrong, with and without a session
+    // Then each answer matches the contract
+    expect((await when("POST", "/api/debts", { body })).status).toBe(201);
+    expect((await when("POST", "/api/debts", { body })).status).toBe(200);
+    expect((await when("POST", "/api/debts", { body: { ...body, detail: "Otra" } })).status).toBe(409);
+    expect((await when("POST", "/api/debts", { body: {} })).status).toBe(400);
+    expect((await when("GET", "/api/debts")).body.items).not.toHaveLength(0);
+    expect((await when("PATCH", one, { body: { version: 1, discarded: true } })).status).toBe(200);
+    expect((await when("PATCH", one, { body: { version: 1, discarded: true } })).status).toBe(409);
+    expect((await when("PATCH", one, { body: { discarded: true } })).status).toBe(400);
+    expect((await when("PATCH", `/api/debts/${crypto.randomUUID()}`, { body: { version: 1, discarded: true } })).status).toBe(404);
+    await whenRefused([["GET", "/api/debts"], ["POST", "/api/debts"], ["PATCH", one]]);
+  });
+
   it("/api/expenses: every answer matches the contract", async () => {
     // Given an expense in dollars, to see every datum with a value
     const id = crypto.randomUUID();

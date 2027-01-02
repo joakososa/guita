@@ -290,3 +290,92 @@ test("EXP-05, MOV-01 he splits an expense that was already saved", async ({ page
   await save(page);
   await expect(day(page, "Taxi")).not.toContainText("lo tuyo");
 });
+
+test("DEBT-04, DEBT-05 he says what he owes with a phrase, and it goes to Deudas and to Vence", async ({ page, request }) => {
+  // Given a month that has started
+  await givenMonth(request);
+  await open(page);
+  // When he says what he owes, with its category, and adds the date
+  await say(page, "le debo 50 mil a Pablo de una campera, ropa");
+  await expect(fact(page, "Le debés a")).toContainText("Pablo");
+  await expect(fact(page, "Forma de pago")).toHaveCount(0);
+  await fact(page, "¿Hasta cuándo?").click();
+  await page.getByRole("dialog").getByLabel("¿Hasta cuándo tenés para pagar?").fill(inDays(1));
+  await page.getByRole("button", { name: "Listo" }).click();
+  await expect(page.locator("#understood")).toContainText("Queda en Deudas y en Vence. Cuenta en Ropa el día que se lo pagues.");
+  await save(page);
+  // Then it is not an expense of today
+  await expect(page.locator("#today")).toContainText("Todavía no cargaste nada");
+  await expect(page.locator("#to-complete")).toHaveCount(0);
+  await goToDebts(page);
+  await expect(his(page, "Pablo")).toContainText("Una campera");
+  await expect(his(page, "Pablo")).toContainText(`vence el ${shortDay(inDays(1))}`);
+  expect(await (await request.get(`/api/expenses?month=${now().slice(0, 7)}`)).json()).toEqual([]);
+  // And paying him with a phrase counts in Ropa
+  await page.getByRole("button", { name: "Cerrar" }).click();
+  await say(page, "le pagué 50 mil a Pablo");
+  await expect(page.locator("#understood")).toContainText("Suma en Ropa y baja lo que le debés.");
+  await save(page);
+  await sent(day(page, "Le pagué a Pablo"));
+  await goToMonth(page);
+  await expect(ofMonth(page, "Ropa")).toContainText("$50.000");
+  await expect(ofMonth(page, "Deuda")).toHaveCount(0);
+});
+
+test("DEBT-04, LOAD-06 undoing it takes it out of Deudas, and the phrase comes back", async ({ page, request }) => {
+  // Given what he has just loaded
+  await open(page);
+  await say(page, "le debo 50 mil a Pablo");
+  await save(page);
+  await expect.poll(async () => (await (await request.get("/api/debts")).json()).debts).toHaveLength(1);
+  // When he undoes it
+  await page.getByRole("button", { name: "Deshacer" }).click();
+  // Then it is not there
+  await expect(page.getByRole("textbox", { name: "Gasto" })).toHaveValue("le debo 50 mil a Pablo");
+  expect((await (await request.get("/api/debts")).json()).debts).toEqual([]);
+});
+
+test("DEBT-04, LOAD-07 without connection it waits on the phone, without counting, and then it is sent", async ({ page, request, context }) => {
+  // Given a month that has started, and no connection
+  await givenMonth(request);
+  await open(page);
+  await context.setOffline(true);
+  // When he says what he owes, and then corrects to whom
+  await say(page, "le debo 50 mil a Pablo");
+  await save(page);
+  await expect(page.locator("#to-complete")).toContainText("va a Deudas");
+  await expect(page.locator("#to-complete")).toContainText("sin enviar");
+  await goToMonth(page);
+  await expect(ofMonth(page, "Deuda")).toHaveCount(0);
+  await page.getByRole("button", { name: "Cargar", exact: true }).click();
+  await page.locator("#to-complete .item").click();
+  await fact(page, "Le debés a").click();
+  await page.getByRole("dialog").getByLabel("¿A quién le debés?").fill("Ana");
+  await page.getByRole("button", { name: "Listo" }).click();
+  await save(page);
+  // Then it arrives once, when the connection comes back
+  await context.setOffline(false);
+  await expect(page.locator("#to-complete")).toHaveCount(0);
+  await goToDebts(page);
+  await expect(his(page, "Ana")).toContainText("$50.000");
+  await expect(page.locator("#his > li")).toHaveCount(1);
+});
+
+test("DEBT-04, LOAD-05 what was left to complete without its amount goes to Deudas when he completes it", async ({ page, request }) => {
+  // Given "le debo a Pablo", without how much
+  await open(page);
+  await say(page, "le debo a Pablo");
+  await page.getByRole("button", { name: "Guardar a completar" }).click();
+  await expect(page.locator("#to-complete")).toContainText("falta el monto");
+  await expect(page.locator("#to-complete")).not.toContainText("sin enviar");
+  // When he completes it
+  await page.locator("#to-complete .item").click();
+  await page.getByRole("button", { name: "Cambiar el monto" }).click();
+  await page.getByLabel("Monto", { exact: true }).fill("50.000");
+  await page.getByRole("button", { name: "Listo" }).click();
+  await save(page);
+  // Then it is only in Deudas
+  await expect(page.locator("#to-complete")).toHaveCount(0);
+  const { debts } = await (await request.get("/api/debts")).json();
+  expect(debts).toMatchObject([{ side: "his", amount: { cents: pesos(50_000) }, detail: null }]);
+});

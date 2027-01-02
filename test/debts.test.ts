@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from "vitest";
 import { countedIn, paymentsOf } from "../web/rules/credit.js";
-import { cardDebtsOf, debtsOf, totalsOf, withParts as partsWith, type Debt, type DebtExpense, type Share } from "../web/rules/debts.js";
+import { cardDebtsOf, debtFrom, debtsOf, totalsOf, withParts as partsWith, type Debt, type DebtExpense, type Share } from "../web/rules/debts.js";
 import { linesOf } from "../web/rules/month.js";
 
 const money = (pesos: number, currency: "ARS" | "USD" = "ARS") => ({ cents: pesos * 100, currency });
@@ -230,5 +230,24 @@ describe("EXP-06 a refund", () => {
     const expenses = [expense("jacket", "2027-01-10", 60_000, [], { payment }), expense("refund", "2027-02-10", -40_000, [], { payment })];
     const payments = paymentsOf({ cards, expenses, recurring: [], charges: [], marks: [], until: "2027-06", rate: null });
     expect(payments.map(({ month, pesosCents }) => [month, pesosCents / 100])).toEqual([["2027-01", 60_000], ["2027-02", -40_000]]);
+  });
+});
+
+describe("What he owes, loaded with a phrase", () => {
+  const item = { kind: "owed", person: "Pablo", detail: "Le debo a Pablo", amount: { cents: 5_000_000, currency: "ARS" as const }, categoryId: "deuda", date: "2027-01-26", dueOn: "2027-02-20" };
+
+  it("DEBT-04 it goes to the debts, and its detail is only what it was", () => {
+    // Given "le debo 50 mil a Pablo", with and without what it was
+    // When it goes to the debts
+    // Then the detail does not repeat the name
+    expect(debtFrom(item)).toEqual({ side: "his", person: "Pablo", detail: null, amount: item.amount, categoryId: "deuda", date: "2027-01-26", dueOn: "2027-02-20" });
+    expect(debtFrom({ ...item, detail: "Una entrada" })?.detail).toBe("Una entrada");
+  });
+
+  it("LOAD-04 without its amount or the person, it waits with the ones to complete", () => {
+    // Given one of them missing, or an expense
+    // When it is asked whether it is a debt
+    // Then it is not yet
+    for (const change of [{ amount: null }, { person: undefined }, { kind: "expense" }]) expect(debtFrom({ ...item, ...change })).toBeNull();
   });
 });

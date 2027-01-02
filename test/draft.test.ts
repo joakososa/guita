@@ -113,6 +113,29 @@ describe("With somebody", () => {
     expect(withPeople(text, { shares: [] })).toMatchObject({ shares: [], categoryId: "amigos" });
   });
 
+  it("DEBT-04, DEBT-05 what he owes is complete with its amount, and keeps its category and its date", () => {
+    // Given what he owes, with a category and a date
+    const result = withPeople("le debo 50 mil a Pablo para el 20/2, amigos");
+    // When it is put together
+    // Then it only needs the amount, also in dollars without a rate
+    expect(result).toMatchObject({ kind: "owed", owed: { person: "Pablo", dueOn: "2027-02-20" }, categoryId: "amigos", shares: [], missing: [] });
+    expect(withPeople("le debo a Pablo")).toMatchObject({ owed: { person: "Pablo", dueOn: null }, categoryId: "deuda", missing: ["amount"] });
+    expect(valuesOf({ text: "le debo 20 dólares a Pablo", changes: {}, expense: null }, { ...context, people, dollar: null }).missing).toEqual([]);
+    // And his corrections win
+    expect(withPeople("le debo 50 mil a Pablo para el 20/2", { person: "Ana", dueOn: null, categoryId: "super" })).toMatchObject({ kind: "owed", owed: { person: "Ana", dueOn: null }, categoryId: "super" });
+  });
+
+  it("LOAD-05, DEBT-04 what he owes and was waiting says to whom, and if not, it asks", () => {
+    // Given two saved to complete, one of them without its phrase
+    const saved = { kind: "owed", detail: "Le debo a Pablo", amount: null, rate: null, categoryId: "deuda", date: "2027-01-10", payment: { method: "account" }, installments: 1, shares: [] };
+    const values = (phrase: string, changes = {}) => withPeople("", { cents: 5_000_000, ...changes }, { ...saved, phrase } as never);
+    // When he says how much it was
+    // Then only the second one needs the person
+    expect(values("le debo a Pablo")).toMatchObject({ owed: { person: "Pablo" }, missing: [] });
+    expect(values("")).toMatchObject({ owed: null, missing: ["debt"] });
+    expect(values("", { person: "Pablo" })).toMatchObject({ owed: { person: "Pablo" }, missing: [] });
+  });
+
   it("LOAD-05, DEBT-02 what was saved without its amount still knows with whom it was", () => {
     // Given what Caro gave back, saved to complete
     const saved = { kind: "expense", phrase: "Caro me devolvió", detail: "Me devolvió Caro", amount: null, rate: null, categoryId: "deuda", date: "2027-01-15", payment: { method: "account" }, installments: 1, shares: [] } as never;

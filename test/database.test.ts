@@ -3,6 +3,7 @@
 
 import { env } from "cloudflare:workers";
 import { beforeEach, describe, expect, it } from "vitest";
+import owedToDebts from "../migrations/0011_owed_to_debts.sql?raw";
 
 const NOW = "2027-01-15T12:00:00Z";
 const run = (sql: string, ...values: unknown[]) => env.DB.prepare(sql).bind(...values).run();
@@ -145,5 +146,25 @@ describe("Database rules", () => {
     // When it is saved again
     // Then it is refused: it has to update the row it has
     await expect(insert("learned", { id: crypto.randomUUID(), ...word })).rejects.toThrow(/UNIQUE/);
+  });
+});
+
+describe("What he owed and was waiting to be completed", () => {
+  const owed = (changes: Record<string, unknown> = {}) =>
+    expense({ kind: "owed", phrase: "le debo 50 mil a Pablo", detail: "Le debo a Pablo", amount_cents: 5_000_000, currency: "ARS", spent_on: "2027-01-10", ...changes });
+  const all = async (sql: string) => (await env.DB.prepare(sql).bind(user).all()).results;
+
+  it("DEBT-04 passes to his debts once, with its person, and the expense no longer counts", async () => {
+    // Given two with the same person, written in different ways, one without its amount and an expense
+    for (const row of [owed(), owed({ detail: "Le debo a pablo", amount_cents: 1_000 }), owed({ detail: "Le debo a Ana", amount_cents: null }), owed({ kind: "expense", detail: "Cena" })]) await insert("expenses", row);
+    // When the migration runs, and runs again
+    const statements = owedToDebts.replace(/^--.*$/gm, "").split(";").map((one) => one.trim()).filter(Boolean);
+    for (const _ of [1, 2]) for (const sql of statements) await run(sql);
+    // Then the two are debts of his, with one Pablo, and the others stay as they were
+    expect(await all("SELECT p.name, d.side, d.amount_cents, d.owed_on FROM debts d JOIN people p ON p.id = d.person_id WHERE d.user_id = ? ORDER BY d.amount_cents")).toEqual([
+      { name: "Pablo", side: "his", amount_cents: 1_000, owed_on: "2027-01-10" },
+      { name: "Pablo", side: "his", amount_cents: 5_000_000, owed_on: "2027-01-10" },
+    ]);
+    expect(await all("SELECT detail FROM expenses WHERE user_id = ? AND discarded_at IS NULL ORDER BY detail")).toEqual([{ detail: "Cena" }, { detail: "Le debo a Ana" }]);
   });
 });

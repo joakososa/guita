@@ -247,6 +247,31 @@ test("CRED-14 he loads once the instalments of something he bought before Guita"
   await expect(page.locator("#installments")).toHaveCount(0);
 });
 
+test("CRED-14, CRED-16 what he pays for somebody else can go to Deuda, in instalments or every month", async ({ page, request }) => {
+  // Given a card with its dates, and instalments on it that Ana has to give him back
+  await add(request, "cards", { name: "Azul", dates: { from: month(-1), closingDay: 31, dueDay: 10 } });
+  await open(page);
+  await goToCards(page);
+  await page.getByRole("button", { name: "Cargar cuotas de antes" }).click();
+  await page.getByLabel("¿Qué compraste?").fill("Zapatillas de Ana");
+  await page.getByLabel("¿Cuánto es cada cuota?").fill("20.000");
+  await page.getByLabel("¿Cuántas te faltan?").fill("2");
+  // When he chooses Deuda. Then they are saved, and the charges of the card are still not a choice
+  await expect(page.getByLabel("Categoría").locator("option", { hasText: "Cargos de tarjeta" })).toHaveCount(0);
+  await page.getByLabel("Categoría").selectOption({ label: "Deuda" });
+  await page.getByLabel("¿Cuándo pagás la próxima?").selectOption({ label: `Azul, el 10/${Number(month(1).slice(5))}` });
+  await saveSheet(page);
+  await expect(page.locator("#installments li", { hasText: "$20.000" })).toHaveCount(2);
+  const debt = (await (await request.get("/api/categories")).json()).find(({ role }: { role: string | null }) => role === "debt").id;
+  const payments: { lines: { categoryId: string }[] }[] = await (await request.get("/api/payments")).json();
+  expect(payments.flatMap(({ lines }) => lines.map(({ categoryId }) => categoryId))).toEqual([debt, debt]);
+  // And a recurring expense can go there too
+  await page.getByRole("button", { name: "Más", exact: true }).click();
+  await page.getByRole("button", { name: "Gastos recurrentes" }).click();
+  await page.getByRole("button", { name: "Agregar" }).click();
+  await expect(page.getByLabel("Categoría").locator("option", { hasText: "Deuda" })).toHaveCount(1);
+});
+
 const payment = (page: Page, name: string) => page.locator("#payments > li", { hasText: name });
 const goToDue = (page: Page) => page.getByRole("button", { name: "Vence", exact: true }).click();
 /** That many days from today. */

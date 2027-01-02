@@ -2,7 +2,7 @@
 // is written (docs/design.md). Given-When-Then. Everything is invented.
 
 import { describe, expect, it } from "vitest";
-import { valuesOf } from "../web/rules/draft.js";
+import { debtKindOf, valuesOf } from "../web/rules/draft.js";
 import { readFigures } from "../web/rules/phrase.js";
 import { dayName, daysBetween, money, monthsBetween } from "../web/lib/format.js";
 
@@ -61,6 +61,64 @@ describe("What he corrected by hand", () => {
     // When it is put together
     // Then it is of that kind
     expect(values("le debo 30 mil a Persona")).toMatchObject({ kind: "owed", missing: ["debt"] });
+  });
+});
+
+describe("With somebody", () => {
+  const people = [
+    { name: "Caro", isOwed: false, categoryId: null, owesHim: true },
+    { name: "Pablo", isOwed: true, categoryId: "amigos", owesHim: false },
+  ];
+  const withPeople = (text: string, changes = {}, expense = null as never) => valuesOf({ text, changes, expense }, { ...context, people });
+  const share = (person: string, cents: number, settles = false) => ({ person, cents, settles, debtId: null });
+
+  it.each([
+    ["le presté 30 mil a Juan", 3_000_000, share("Juan", 3_000_000), "lent", "deuda"],
+    ["Caro me devolvió 10 mil", -1_000_000, share("Caro", -1_000_000, true), "returned", "deuda"],
+    ["Ana me prestó 50 mil", -5_000_000, share("Ana", -5_000_000), "borrowed", "deuda"],
+    ["le pagué 50 mil a Pablo", 5_000_000, share("Pablo", 5_000_000, true), "paid", "amigos"],
+  ])("DEBT-01, DEBT-02, DEBT-04 %s", (text, cents, expected, kind, categoryId) => {
+    // Given money that moves because of a debt
+    // When it is put together
+    const result = withPeople(text);
+    // Then all of it is with that person, and what he owed goes to its category
+    expect(result).toMatchObject({ amount: { cents }, shares: [expected], categoryId, missing: [], owesNothing: null });
+    expect(debtKindOf(result)).toBe(kind);
+  });
+
+  it("DEBT-02 what somebody who owes him nothing gives back is not a new debt", () => {
+    // Given a loan from before Debts, which is not there
+    // When Juan gives it back
+    // Then it only lowers Deuda, as before
+    expect(withPeople("Juan me devolvió 15 mil")).toMatchObject({ amount: { cents: -1_500_000 }, categoryId: "deuda", shares: [], owesNothing: "Juan", missing: [] });
+  });
+
+  it("PHR-14, LOAD-02 if he corrects the amount, the equal parts follow it and the ones he said stay", () => {
+    // Given expenses that are split, and a loan
+    const sharesIn = (text: string, cents: number) => withPeople(text, { cents }).shares.map((one) => one.cents);
+    // When he corrects the amount
+    // Then
+    expect(sharesIn("60 mil cena entre 3 con Juan y Caro", 5_000_000)).toEqual([1_666_666, 1_666_666]);
+    expect(sharesIn("60 mil cena, 10 mil Juan y 15 mil Caro", 5_000_000)).toEqual([1_000_000, 1_500_000]);
+    expect(sharesIn("le presté 30 mil a Caro", 2_500_000)).toEqual([2_500_000]);
+  });
+
+  it("EXP-05 the parts he entered win over the phrase, and he can take them out", () => {
+    // Given a phrase with two parts
+    const text = "60 mil cena entre 3 con Juan y Caro, amigos";
+    expect(debtKindOf(withPeople(text))).toBeNull();
+    // When he corrects them by hand
+    // Then they are his
+    expect(withPeople(text, { shares: [share("Ana", 500_000)] }).shares).toEqual([share("Ana", 500_000)]);
+    expect(withPeople(text, { shares: [] })).toMatchObject({ shares: [], categoryId: "amigos" });
+  });
+
+  it("LOAD-05, DEBT-02 what was saved without its amount still knows with whom it was", () => {
+    // Given what Caro gave back, saved to complete
+    const saved = { kind: "expense", phrase: "Caro me devolvió", detail: "Me devolvió Caro", amount: null, rate: null, categoryId: "deuda", date: "2027-01-15", payment: { method: "account" }, installments: 1, shares: [] } as never;
+    // When he says how much it was
+    // Then it comes in, and it is with her
+    expect(withPeople("", { cents: 1_000_000 }, saved)).toMatchObject({ amount: { cents: -1_000_000 }, shares: [share("Caro", -1_000_000, true)] });
   });
 });
 

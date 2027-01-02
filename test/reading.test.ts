@@ -79,6 +79,16 @@ describe("Days and month", () => {
     expect(await month()).toMatchObject({ month: "2027-01", count: 4, topDay: "2027-01-05" });
   });
 
+  it("EXP-05 what others owe him of an expense goes to Deuda, and the day still has all that went out", async () => {
+    // Given a dinner of $60.000 of which Juan owes him $20.000
+    const debt = ((await me.call("GET", "/api/categories")).body as { id: string; role: string }[]).find(({ role }) => role === "debt")!.id;
+    await save({ amount: pesos(60_000), shares: [{ person: "Juan", cents: 2_000_000 }] });
+    // When the month is asked for
+    const { days } = await month();
+    // Then only his part is in its category
+    expect(days).toMatchObject([{ count: 1, outCents: 6_000_000, spentCents: 6_000_000, categories: [{ categoryId: amigos, cents: 4_000_000 }, { categoryId: debt, cents: 2_000_000 }] }]);
+  });
+
   it("USD-01 dollars add up in pesos", async () => {
     // Given 10 dollars at $1.500
     await save({ amount: { cents: 1_000, currency: "USD" }, rate: { cents: 150_000, source: "manual", day: "2027-01-15" } });

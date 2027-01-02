@@ -188,3 +188,105 @@ test("BUD-24, DEBT-05 at Cobré he says that he had already paid what he owed", 
   await goToDebts(page);
   await expect(page.locator("#his")).toContainText("No le debés nada a nadie");
 });
+
+const day = (page: Page, text: string) => page.locator("#today .item", { hasText: text });
+const fact = (page: Page, name: string) => page.locator(".fact", { hasText: name });
+const say = (page: Page, phrase: string) => page.getByRole("textbox", { name: "Gasto" }).fill(phrase);
+const save = (page: Page) => page.getByRole("button", { name: "Guardar", exact: true }).click();
+const sent = (item: ReturnType<typeof day>) => expect(item).not.toContainText("sin enviar");
+
+test("PHR-14, EXP-05 he loads a dinner that is split, and each one appears in Te deben", async ({ page, request }) => {
+  // Given a month that has started, and a dinner between 3
+  await givenMonth(request);
+  await add(request, "categories", { name: "Salidas", color: "#d6409f" });
+  await open(page);
+  await say(page, "60 mil cena entre 3 con Juan y Caro, salidas");
+  // Then he sees the part of each one and his, before saving
+  await expect(fact(page, "Te deben una parte")).toContainText("Juan $20.000 y Caro $20.000");
+  await expect(page.locator("#understood")).toContainText("Lo tuyo son $20.000");
+  await expect(page.locator("#effect")).toContainText("Con esto vas $20.000");
+  // When he corrects the parts, first with more than the whole
+  await fact(page, "Te deben una parte").click();
+  await page.getByLabel("Cuánto te debe").first().fill("50.000");
+  await expect(page.locator("#own")).toHaveText("Las partes suman más que el gasto");
+  await page.getByRole("button", { name: "Listo" }).click();
+  await expect(page.locator("[data-error]")).toHaveText("Las partes suman más que el gasto.");
+  await page.getByRole("button", { name: "Agregar persona" }).click();
+  await page.getByLabel("Persona", { exact: true }).last().fill("Ana");
+  await page.getByRole("button", { name: "Partes iguales" }).click();
+  await expect(page.locator("#own")).toHaveText("Lo tuyo: $15.000");
+  await page.getByRole("button", { name: "Listo" }).click();
+  await expect(fact(page, "Te deben una parte")).toContainText("Juan $15.000, Caro $15.000 y Ana $15.000");
+  await save(page);
+  await sent(day(page, "Cena"));
+  await expect(day(page, "Cena")).toContainText("lo tuyo, $15.000");
+  // Then only his part is in Salidas, and the rest in Deuda
+  await goToMonth(page);
+  await expect(ofMonth(page, "Salidas")).toContainText("$15.000");
+  await expect(ofMonth(page, "Deuda")).toContainText("$45.000");
+  await ofMonth(page, "Deuda").getByRole("button").click();
+  await expect(page.locator("#expenses")).toContainText("Cena");
+  await page.getByRole("button", { name: "Cerrar" }).click();
+  await goToDebts(page);
+  await expect(page.locator("#theirs > li")).toHaveCount(3);
+  await expect(theirs(page, "Ana")).toContainText("Cena");
+});
+
+test("DEBT-01, DEBT-02 he lends with a phrase, and part of it comes back with another", async ({ page, request }) => {
+  // Given a month that has started
+  await givenMonth(request);
+  await open(page);
+  // When he lends, correcting the amount and the name
+  await say(page, "le presté 30 mil a Caro");
+  await expect(fact(page, "Le prestaste a")).toContainText("Caro");
+  await expect(fact(page, "Categoría")).toHaveCount(0);
+  await page.getByRole("button", { name: "Cambiar el monto" }).click();
+  await page.getByLabel("Monto", { exact: true }).fill("35.000");
+  await page.getByRole("button", { name: "Listo" }).click();
+  await fact(page, "Le prestaste a").click();
+  await page.getByLabel("¿Con quién?").fill("Carolina");
+  await page.getByRole("button", { name: "Listo" }).click();
+  await save(page);
+  await sent(day(page, "Préstamo a Carolina"));
+  await goToDebts(page);
+  await expect(theirs(page, "Carolina")).toContainText("$35.000");
+  // And she gives back a part
+  await page.getByRole("button", { name: "Cerrar" }).click();
+  await say(page, "Carolina me devolvió 10 mil");
+  await expect(page.locator("#understood")).toContainText("No es un ingreso");
+  await save(page);
+  await sent(day(page, "Me devolvió"));
+  // Then she owes the rest, which is what is left in Deuda
+  await goToDebts(page);
+  await expect(theirs(page, "Carolina")).toContainText("$25.000");
+  await page.getByRole("button", { name: "Cerrar" }).click();
+  await goToMonth(page);
+  await expect(ofMonth(page, "Deuda")).toContainText("$25.000");
+  // And somebody who is not in Debts only lowers Deuda (the loans from before)
+  await page.getByRole("button", { name: "Cargar", exact: true }).click();
+  await say(page, "Juan me devolvió 5 mil");
+  await expect(page.locator("#understood")).toContainText("No tenés anotado en Deudas que Juan te deba algo");
+});
+
+test("EXP-05, MOV-01 he splits an expense that was already saved", async ({ page, request }) => {
+  // Given an expense of today that was all his
+  await add(request, "expenses", { phrase: "taxi", detail: "Taxi", categoryId: ropa, date: now(), loadedAt: new Date().toISOString(), amount: { cents: pesos(8_000), currency: "ARS" }, payment: { method: "account" } });
+  await open(page);
+  await day(page, "Taxi").click();
+  // When Juan has to pay half of it
+  await fact(page, "Te deben una parte").click();
+  await page.getByLabel("Persona", { exact: true }).fill("Juan");
+  await page.getByRole("button", { name: "Partes iguales" }).click();
+  await page.getByRole("button", { name: "Listo" }).click();
+  await save(page);
+  // Then he owes it to him, and it can be taken out again
+  await expect(day(page, "Taxi")).toContainText("lo tuyo, $4.000");
+  await day(page, "Taxi").click();
+  await fact(page, "Te deben una parte").click();
+  await page.getByLabel("Persona", { exact: true }).fill("");
+  await page.getByLabel("Cuánto te debe").fill("");
+  await page.getByRole("button", { name: "Listo" }).click();
+  await expect(fact(page, "Te deben una parte")).toContainText("Nadie");
+  await save(page);
+  await expect(day(page, "Taxi")).not.toContainText("lo tuyo");
+});

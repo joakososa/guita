@@ -58,9 +58,10 @@ export function row(expense) {
   const category = categoryOf(expense.categoryId);
   const { detail, phrase, amount, pesosCents, payment, installments } = expense;
   const isComplete = missingOf(expense).length === 0;
+  const own = (amount?.cents ?? 0) - (expense.shares ?? []).reduce((sum, { cents }) => sum + cents, 0);
   return html`<li><button class="item" data-act="change" data-id="${expense.id}">
     <span><span class="cat">${dot(category)}<span>${detail || `“${phrase}”`}</span></span>
-      <span class="meta">${category && `${category.name} · `}${paidWith(payment)}${installments > 1 && ` · ${installments} cuotas`}${
+      <span class="meta">${category && `${category.name} · `}${paidWith(payment)}${installments > 1 && ` · ${installments} cuotas`}${own !== 0 && own !== amount?.cents && amount && ` · lo tuyo, ${money(own, amount.currency)}`}${
         !isComplete && html` · <b class="pill warn">a completar</b>`
       }${unsent(expense)}</span></span>
     <span class="num b right">${amount && money(amount.cents, amount.currency)}${amount?.currency === "USD" && pesosCents !== null && html`<span class="meta">${money(pesosCents)}</span>`}</span>

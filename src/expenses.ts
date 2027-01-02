@@ -1,9 +1,11 @@
 // His expenses (docs/specs/loading.md, docs/specs/expenses.md, docs/specs/dollars.md).
 
 import { daysOf } from "../web/rules/days.js";
+import { partsHere } from "../web/rules/debts.js";
 import { pesosOf } from "../web/rules/expense.js";
 import { auditIfChanged } from "./core/audit";
 import { learnFrom } from "./learned";
+import { debtCategoryOf } from "./lists";
 import { conflict, idFrom, invalid, notFound, type Result } from "./result";
 import { checkShares, savedShares, type Share } from "./shares";
 import type { Session } from "./users";
@@ -133,7 +135,8 @@ export async function findExpenses(session: Session, { month, state }: { month?:
 /** The totals of a month and of its days (DAY-01 to DAY-05). */
 export async function monthTotals(session: Session, month: string): Promise<{ ok: true; value: { month: string } & ReturnType<typeof daysOf> } | Invalid> {
   if (!isMonth(month)) return invalid("month must be like 2027-01");
-  return { ok: true, value: { month, ...daysOf(await listExpenses(session, { month })) } };
+  const [expenses, debt] = await Promise.all([listExpenses(session, { month }), debtCategoryOf(session)]);
+  return { ok: true, value: { month, ...daysOf(expenses.map((expense) => ({ ...expense, parts: partsHere(expense, debt) }))) } };
 }
 
 interface Filter {

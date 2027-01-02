@@ -17,8 +17,9 @@ import { findPhrase, findWords, normalize } from "./learned.js";
  * @property {Card[]} cards
  * @property {import("./learned.js").Learned} learned
  * @property {"ARS" | "USD"} [currency] the one he chose by hand: then the phrase does not decide it
- * @property {{ name: string, isOwed: boolean }[]} [people] the ones he already has, and whether he owes them. Without it the
- *   phrase is not split between people, because the one who asks cannot save it
+ * @property {{ name: string, isOwed: boolean, owesHim?: boolean, categoryId?: string | null }[]} [people] the ones he already has,
+ *   whether he owes them, in which category that counts, and whether they owe him. Without it the phrase is not split between
+ *   people, because the one who asks cannot save it
  *
  * @typedef {object} Reading
  * @property {Amount | null} amount negative when somebody gives him money back

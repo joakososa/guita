@@ -3,7 +3,8 @@
 
 import { tree } from "../rules/categories.js";
 import { addMonths, paymentsIn, paymentsOf, warningsOf } from "../rules/credit.js";
-import { valuesOf } from "../rules/draft.js";
+import { partsHere } from "../rules/debts.js";
+import { debtKindOf, valuesOf, withAmount } from "../rules/draft.js";
 import { groupPaceOf, nameMonth } from "../rules/month.js";
 import { readFigures } from "../rules/phrase.js";
 import { capital, dayName, figures, money, monthName, shortDay, today } from "../lib/format.js";
@@ -13,8 +14,9 @@ import { attempt, closeSheet, hideToast, loadScreen, notice, openSheet, render, 
 import * as downloads from "./downloads.js";
 import { bar, named, orNothing, paidWith, PAYMENTS, row, toPay, unsent } from "./pieces.js";
 import { monthOf } from "./recurring.js";
+import * as split from "./split.js";
 
-const EXAMPLES = ["14 mil, pollo con papas, amigos", "zapatillas 3 cuotas de 20 mil", "20 dólares, curso online", "Ayer 9500 taxi, efectivo"];
+const EXAMPLES = ["14 mil, pollo con papas, amigos", "zapatillas 3 cuotas de 20 mil", "60 mil cena a medias con Juan", "20 dólares, curso online", "Ayer 9500 taxi, efectivo"];
 /** Where the category came from, when he did not say it (PHR-09). */
 const FROM = { learned: "aprendida", keyword: "por palabra clave" };
 const BANKS = { bancor: "Bancor", ciudad: "Ciudad" };
@@ -67,7 +69,8 @@ function rowToComplete(expense) {
 
 /** What was understood, each datum with its button to correct it (LOAD-01, LOAD-02). */
 function understood() {
-  const { amount, rate, pesosCents, detail, categoryId, categoryFrom, date, payment, installments, missing } = values();
+  const { amount, rate, pesosCents, detail, categoryId, categoryFrom, date, payment, installments, missing, shares } = values();
+  const debtKind = debtKindOf({ amount, shares });
   const currency = amount?.currency ?? draft.changes.currency ?? "ARS";
   const fact = (key, label, value, ask) =>
     html`<button class="fact ${ask && "ask"}" data-act="edit" data-key="${key}"><small>${label}</small><b>${value}</b></button>`;
@@ -83,13 +86,14 @@ function understood() {
     <div class="facts">
       ${currency === "USD" && amount && fact("rate", "Cotización", rate ? rateText(rate) : "¿A cuánto está?", !rate)}
       ${fact("detail", "Detalle", detail ?? "¿Qué fue?", !detail)}
-      ${fact("categoryId", "Categoría", categoryId ? html`${named(store.categoryOf(categoryId))}${FROM[categoryFrom] && html` <span class="meta">${FROM[categoryFrom]}</span>`}` : "Elegí una", !categoryId)}
+      ${debtKind ? fact("person", DEBTS[debtKind].label, split.nameOf(shares[0])) : fact("categoryId", "Categoría", categoryId ? html`${named(store.categoryOf(categoryId))}${FROM[categoryFrom] && html` <span class="meta">${FROM[categoryFrom]}</span>`}` : "Elegí una", !categoryId)}
       ${fact("date", "Fecha", capital(dayName(date, today())))}
       ${fact("payment", "Forma de pago", payment.method === "card" && !payment.cardId ? "¿Con qué tarjeta?" : paidWith(payment), missing.includes("card"))}
       ${payment.method === "card" && fact("installments", "Cuotas", installments === 1 ? "1 pago" : `${installments}${amount ? ` de ${money(Math.round(amount.cents / installments), currency)}` : ""}`)}
+      ${!debtKind && amount?.cents > 0 && !missing.includes("debt") && fact("shares", "Te deben una parte", shares.length ? split.listOf(shares, currency) : "Nadie", isTooMuch({ amount, shares }))}
     </div>
     ${canRepeat(values()) && html`<label class="check"><input type="checkbox" id="repeats" ${draft.changes.repeats && "checked"} /><span>Se repite cada mes<span class="meta">Desde el mes que viene se agrega solo, hasta que lo des de baja.</span></span></label>`}
-    ${!missing.includes("debt") && (!draft.expense || payment.method === "card") && effect({ categoryId, pesosCents, payment, date, amount, installments })}
+    ${!missing.includes("debt") && (!draft.expense || payment.method === "card") && effect({ categoryId, pesosCents, payment, date, amount, installments, shares })}
     ${missing.includes("debt") && html`<div class="note"><p>Queda a completar hasta que esté la parte de Deudas. Todavía no suma en el mes.</p></div>`}
     <div class="row">
       <button class="btn primary grow" data-act="save">${missing.length ? "Guardar a completar" : "Guardar"}</button>
@@ -99,7 +103,7 @@ function understood() {
 }
 
 /** Something complete, that he did not buy in instalments (CRED-16). */
-const canRepeat = ({ kind, missing, installments, amount }) => !draft.expense && kind === "expense" && !missing.length && installments === 1 && amount.cents > 0;
+const canRepeat = ({ kind, missing, installments, amount, shares }) => !draft.expense && !shares.length && kind === "expense" && !missing.length && installments === 1 && amount.cents > 0;
 
 /** The same expense every month from the next one on: this one is already loaded. */
 const repeated = ({ detail, categoryId, payment, amount, date }) => ({
@@ -108,14 +112,35 @@ const repeated = ({ detail, categoryId, payment, amount, date }) => ({
   fromMonth: addMonths(monthOf(payment, date), 1),
 });
 
-/** How he goes in that category of the month that is open, with this expense already in (BUD-06). */
+/** What each movement with somebody does (DEBT-01 to DEBT-04). */
+const DEBTS = {
+  lent: { label: "Le prestaste a", does: () => "Suma en Deuda, y queda anotado en Deudas que te lo debe." },
+  returned: { label: "Te devolvió", does: () => "Baja lo que llevás en Deuda y lo que te debe. No es un ingreso." },
+  borrowed: { label: "Te prestó", does: () => "Baja lo que llevás en Deuda, y queda anotado en Deudas que se lo debés." },
+  paid: { label: "Le pagaste a", does: ({ name }) => `Suma en ${name} y baja lo que le debés.` },
+};
+/** What people owe him of this expense is more than all of it. */
+const isTooMuch = ({ amount, shares }) => !!amount && Math.abs(shares.reduce((sum, { cents }) => sum + cents, 0)) > Math.abs(amount.cents);
+
+/** With whom it is, and how he goes in that category of the month that is open, with his part of this expense already in (BUD-06). */
 function effect(expense) {
-  const { categoryId, payment, date } = expense;
-  if (payment.method === "card") return payment.cardId && withCard(expense);
+  const { categoryId, payment, date, pesosCents, shares, amount } = expense;
+  const debtKind = debtKindOf(expense);
+  const { owesNothing } = values();
+  const withWhom = debtKind
+    ? DEBTS[debtKind].does(store.categoryOf(categoryId))
+    : owesNothing
+      ? `No tenés anotado en Deudas que ${owesNothing} te deba algo: solo baja lo que llevás en Deuda.`
+      : shares.length > 0 && !isTooMuch(expense) && `Lo tuyo son ${money(amount.cents - shares.reduce((sum, { cents }) => sum + cents, 0), amount.currency)}. Lo demás va a Deuda hasta que te lo devuelvan.`;
+  const note = withWhom && html`<div class="note"><p>${withWhom}</p></div>`;
+  if (payment.method === "card") return html`${note}${payment.cardId && withCard(expense)}`;
   const budget = store.openBudget();
-  if (!budget || !categoryId || date < budget.startedOn) return "";
-  return html`<div id="effect" class="effect">${inCategory(budget, categoryId, { spent: expense.pesosCents ?? 0 }, expense.pesosCents === null)}</div>`;
+  if (debtKind || !budget || !categoryId || date < budget.startedOn) return note;
+  return html`${note}<div id="effect" class="effect">${inCategory(budget, categoryId, { spent: ownOf(expense) }, pesosCents === null)}</div>`;
 }
+
+/** In pesos, what counts in the category he chose (EXP-05). */
+const ownOf = (expense) => partsHere(expense, null).find(({ categoryId }) => categoryId === expense.categoryId)?.pesosCents ?? 0;
 
 /** `more` is what this expense adds, spent or to be paid this month. */
 function inCategory(budget, categoryId, more, isUnknown = false) {
@@ -135,7 +160,8 @@ function inCategory(budget, categoryId, more, isUnknown = false) {
 }
 
 /** When he pays a card purchase, what it takes from this month if it is already in, and what goes against his rules. */
-function withCard({ categoryId, payment, date, amount, pesosCents, installments }) {
+function withCard(expense) {
+  const { categoryId, payment, date, amount, pesosCents, installments } = expense;
   const card = store.cardOf(payment.cardId);
   const purchase = { id: draft.expense?.id ?? "", detail: null, categoryId, date, amount, pesosCents, payment, installments, repeats: !!draft.changes.repeats, fromMonth: draft.expense?.fromMonth ?? null };
   const warnings = store.data.rules ? warningsOf(purchase, { rules: store.data.rules, payments: store.data.payments, dates: card.dates }).map(warning) : [];
@@ -145,11 +171,12 @@ function withCard({ categoryId, payment, date, amount, pesosCents, installments 
   if (!amount) return "";
   const own = paymentsOf({ cards: [card], expenses: [purchase], recurring: [], charges: [], marks: [], until: "", rate: null });
   const budget = !draft.expense && store.openBudget();
-  const committed = budget ? paymentsIn(own, store.spanOf(budget)).reduce((sum, one) => sum + one.pesosCents, 0) : 0;
+  const due = budget ? paymentsIn(own, store.spanOf(budget)).reduce((sum, one) => sum + one.pesosCents, 0) : 0;
+  const committed = pesosCents ? Math.round((due * ownOf(expense)) / pesosCents) : 0;
   const day = shortDay(own[0].dueOn);
   return html`<div id="effect" class="effect">${warnings}
     ${committed > 0 && categoryId && inCategory(budget, categoryId, { committed })}
-    <p class="meta">${installments > 1 ? `Son ${installments} cuotas de ${money(own.at(-1).cents, amount.currency)}. La primera vence el ${day}.` : `La pagás el ${day}.`}${!committed && budget && ` No toca el presupuesto de ${monthName(nameMonth(budget.startedOn))}.`}</p>
+    <p class="meta">${installments > 1 ? `Son ${installments} cuotas de ${money(own.at(-1).cents, amount.currency)}. La primera vence el ${day}.` : `La pagás el ${day}.`}${!due && budget && ` No toca el presupuesto de ${monthName(nameMonth(budget.startedOn))}.`}</p>
   </div>`;
 }
 
@@ -174,12 +201,26 @@ function rateText({ cents, source, day }) {
 
 // ---------- what he touches ----------
 
+/** The parts he entered by hand follow the amount, and go if there is none left. */
+function keepingShares(change) {
+  const before = values().amount;
+  change();
+  const { shares } = draft.changes;
+  if (!shares) return;
+  const after = values().amount;
+  if (before && after) draft.changes.shares = withAmount(shares, before.cents, after.cents);
+  else delete draft.changes.shares;
+}
+
 export function onInput(target) {
+  if (split.onInput(target)) return;
   if (target.id !== "phrase") return;
   hideToast();
-  draft.text = target.value;
   // The amount is read again; the rest of his corrections stay (LOAD-02).
-  delete draft.changes.cents;
+  keepingShares(() => {
+    draft.text = target.value;
+    delete draft.changes.cents;
+  });
   if (isEmpty()) draft.changes = {};
   put(document.querySelector("#understood"), isEmpty() ? "" : understood());
   document.querySelector("#rest").hidden = !isEmpty();
@@ -206,7 +247,8 @@ function leave() {
 }
 
 const correct = (changes) => {
-  Object.assign(draft.changes, changes);
+  if (changes.shares) Object.assign(draft.changes, changes);
+  else keepingShares(() => Object.assign(draft.changes, changes));
   closeSheet();
   render({ keepScroll: true });
 };
@@ -222,6 +264,7 @@ export const actions = {
   currency: (button) => correct({ currency: button.dataset.key }),
   category: (button) => correct({ categoryId: button.dataset.id }),
   payment: (button) => correct({ payment: button.dataset.method === "card" ? { method: "card", cardId: button.dataset.id } : { method: button.dataset.method } }),
+  ...split.actions,
   edit: (button) => EDITORS[button.dataset.key](values()),
   cancel: leave,
   change(button) {
@@ -270,6 +313,9 @@ const EDITORS = {
           (one) => html`<button type="button" class="btn" data-act="category" data-id="${one.id}" aria-pressed="${one.id === categoryId}">${one === category ? named(one) : one.name}</button>`,
         )}</div>`,
       )}`),
+  shares: ({ amount, shares }) => split.open({ amount, shares }, (changed) => correct({ shares: changed })),
+  person: ({ shares: [one], detail }) =>
+    field("¿Con quién?", html`maxlength="40" autocomplete="off"`, split.nameOf(one), (name) => /[\p{L}\p{N}]/u.test(name) && { detail: detail.replace(split.nameOf(one), name), shares: [{ cents: one.cents, settles: one.settles, debtId: null, person: name }] }),
   payment: ({ payment }) =>
     openSheet(html`<h2>¿Cómo lo pagaste?</h2>
       <div class="row">
@@ -282,15 +328,16 @@ const EDITORS = {
 
 // ---------- saving ----------
 
-function bodyOf({ kind, detail, amount, rate, categoryId, date, payment, installments }) {
-  return { kind, detail, amount, rate, categoryId, date, payment, installments };
+function bodyOf({ kind, detail, amount, rate, categoryId, date, payment, installments, shares }) {
+  return { kind, detail, amount, rate, categoryId, date, payment, installments, shares };
 }
 
 async function save() {
   const saving = draft;
   const read = values();
+  if (isTooMuch(read)) return EDITORS.shares(read);
   const body = bodyOf(read);
-  const message = read.missing.length ? "Guardado para completar después" : `Guardado en ${store.categoryOf(read.categoryId)?.name}`;
+  const message = read.missing.length ? "Guardado para completar después" : `Guardado en ${store.categoryOf(read.categoryId)?.name}${read.shares.length ? " y en Deudas" : ""}`;
 
   if (saving.expense || saving.undone) {
     const { id, version } = saving.expense ?? saving.undone;

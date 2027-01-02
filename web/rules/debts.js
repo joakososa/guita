@@ -129,6 +129,18 @@ export function withParts(expenses, chunks, debtCategoryId) {
 }
 
 /**
+ * Where an expense counts, for the phone, which does not have every debt: what he pays goes to the category it was saved with.
+ * @param {Pick<DebtExpense, "categoryId" | "amount" | "pesosCents"> & { shares?: Pick<Share, "cents" | "settles">[] }} expense
+ * @param {string | null} debtCategoryId
+ * @returns {Part[]}
+ */
+export function partsHere({ shares = [], ...expense }, debtCategoryId) {
+  const chunks = shares.map(({ cents, settles }) => ({ categoryId: settles && cents > 0 ? expense.categoryId : null, cents }));
+  const [one] = withParts([/** @type {any} */ ({ ...expense, id: "" })], new Map([["", chunks]]), debtCategoryId);
+  return /** @type {{ parts: Part[] }} */ (one).parts;
+}
+
+/**
  * What he owes for what he bought with somebody else's card: what he has not marked as paid (DEBT-07). What repeats has no
  * end, so it is owed once its statement closed.
  * @param {import("./credit.js").Payment[]} payments @param {{ id: string, ownerId: string | null }[]} cards @param {string} today

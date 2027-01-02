@@ -65,7 +65,8 @@ Goal, not a promise: deliveries 1 and 2 by 2027-01-04, the first payday of the y
 | 19d | Debts without money having moved (DEBT-04, DEBT-08): database and API | In review | 19b, 19c |
 | 19e | Each part in its category, and debts with a date in the budget and the payments (EXP-07, DEBT-05) | In review | 19d |
 | 19f | Debts on the screen: what is owed in Más, and paying it in Vence and at Cobré (DEBT-01 to DEBT-08) | In review | 17, 19e |
-| 19 | Splitting an expense and loading a debt with a phrase (EXP-05, PHR-14, DEBT-01), and "le debo" passes to the debts | To do | 19a, 19f |
+| 19g | Splitting an expense, and loading a loan or what gives it back with a phrase (EXP-05, PHR-14, DEBT-01, DEBT-02) | In review | 19a, 19f |
+| 19 | "Le debo" goes to the debts, also the ones left to complete (DEBT-04) | To do | 19g |
 | 20 | Savings goals | To do | 13, 18b |
 | 21 | "¿Lo compro?" **Delivery 4 in use** | To do | 15b, 17, 18c, 20 |
 | 22 | MCP connector for Claude, with its own tools | To do | 19, 20 |

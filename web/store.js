@@ -1,6 +1,7 @@
 // What the phone knows: a copy of what the server last said, and the expenses not sent yet (LOAD-07). The screens read
 // `data`; only this file changes it.
 
+import { partsHere } from "./rules/debts.js";
 import { missingOf, pesosOf } from "./rules/expense.js";
 import { lastDay, plusExpenses } from "./rules/month.js";
 import { api, read } from "./lib/api.js";
@@ -79,20 +80,28 @@ export const context = () => ({
   cards: data.cards.filter((card) => !card.archivedAt),
   learned: data.learned,
   dollar: data.dollar.rate,
+  people: data.people.map(({ id, name }) => {
+    const open = data.owed.filter(({ personId, from, leftCents }) => personId === id && from !== "card" && leftCents > 0);
+    const his = open.find(({ side }) => side === "his");
+    return { name, isOwed: !!his, categoryId: his?.categoryId ?? null, owesHim: open.some(({ side }) => side === "theirs") };
+  }),
 });
+
+/** With where each part of it counts (EXP-05). */
+const counted = (expense) => ({ ...expense, parts: partsHere(expense, data.categories.find(({ role }) => role === "debt")?.id ?? null) });
 
 /** The ones on the phone, with `unsent`, as if they were already saved. */
 const waiting = () =>
   outbox
     .map((item) => ({ ...item, ...item.then }))
     .filter((item) => !item.discarded)
-    .map((item) => ({ ...item, pesosCents: pesosOf(item), version: 0, discardedAt: null, unsent: true }))
+    .map((item) => counted({ ...item, pesosCents: pesosOf(item), version: 0, discardedAt: null, unsent: true }))
     .reverse();
 
 /** Those first, and then the saved ones. */
 function all(saved) {
   const ids = new Set(outbox.map(({ id }) => id));
-  return [...waiting(), ...saved.filter(({ id }) => !ids.has(id))];
+  return [...waiting(), ...saved.filter(({ id }) => !ids.has(id)).map(counted)];
 }
 
 const isComplete = (expense) => missingOf(expense).length === 0;
@@ -238,7 +247,7 @@ async function sendWaiting() {
     }
     if (status === 200 || status === 201) {
       // Until the numbers of the server arrive, it is counted here: he may be looking at them.
-      data.budget = withExpenses([answer]);
+      data.budget = withExpenses([counted(answer)]);
       keep(answer);
       setOutbox(outbox.filter(({ id }) => id !== item.id));
       sent++;

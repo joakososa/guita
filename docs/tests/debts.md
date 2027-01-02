@@ -53,5 +53,13 @@ On a phone, in `e2e/debts.spec.ts`:
 | DEBT-01, DEBT-06 | he corrects a debt and a name, and pesos and dollars go apart | A name that is taken is refused; what he discards comes back |
 | DEBT-07 | what he bought with Ana's card is there, and is paid in Vence | It has no "Le pagué", so that it is not paid twice |
 | BUD-24, DEBT-05 | at Cobré he says that he had already paid what he owed | It counts in the month that ended, and the dollars with what they cost |
+| DEBT-01, DEBT-02 | he lends with a phrase, and part of it comes back with another | He corrects the amount and the name first; somebody who is not in Debts only lowers Deuda |
+
+What the phrase and his corrections say, in `test/draft.test.ts`:
+
+| Requirement | Test | What it proves |
+| --- | --- | --- |
+| DEBT-01, DEBT-02, DEBT-04 | DEBT-01, DEBT-02, DEBT-04 *(4)* · LOAD-05, DEBT-02 what was saved without its amount… | All of it is with that person, and what he owed goes to its category |
+| DEBT-02 | what somebody who owes him nothing gives back is not a new debt | The loans from before Debts stay as they were |
 
 What pays a debt teaches nothing (LRN-01), because its detail is a person: `test/expenses.test.ts`.

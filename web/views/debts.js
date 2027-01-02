@@ -125,7 +125,7 @@ function edit(one = null) {
       <div class="two"><label>¿Cuánto?<input name="cents" inputmode="decimal" autocomplete="off" placeholder="0" value="${one && figures(one.amount.cents)}" /></label>
         <label>Moneda<select name="currency">${options([["ARS", "Pesos"], ["USD", "Dólares"]], one?.amount.currency)}</select></label></div>
       <label>¿De qué es?<input name="detail" maxlength="200" autocomplete="off" placeholder="Opcional" value="${one?.detail}" /></label>
-      <p class="meta" data-side="theirs" ${one?.side === "his" && "hidden"}>Es para lo que te deben de antes: no cuenta en este mes. Cuando te lo devuelva, baja lo que llevás en Deuda.</p>
+      <p class="meta" data-side="theirs" ${one?.side === "his" && "hidden"}>Es para lo que te deben de antes: no cuenta en este mes. Si se lo prestás ahora, cargalo como un gasto: “le presté 30 mil a Caro”.</p>
       <div data-side="his" ${one?.side !== "his" && "hidden"}>
         <label>Categoría<select name="categoryId">${categoryOptions(one?.categoryId ?? debtCategory)}</select></label>
         <p class="meta">Cuenta ahí el día que se lo pagues, no ahora.</p>

@@ -1,8 +1,8 @@
 # Tests: splitting an expense, and refunds (`docs/specs/split.md`)
 
 Where each part counts, in `test/debts.test.ts`, on the pure rules of `web/rules/debts.js`, `web/rules/credit.js` and
-`web/rules/month.js` (ADR-0016). How he says it is in [`phrase.md`](phrase.md), PHR-14. What is saved and the screens come
-with their code.
+`web/rules/month.js` (ADR-0016). How he says it is in [`phrase.md`](phrase.md), PHR-14. The phone counts each part
+with the same rules, and the server sends the exact numbers.
 
 | Requirement | Test | What it proves |
 | --- | --- | --- |
@@ -22,3 +22,17 @@ Inside the month, through the API, in `test/debts-month.test.ts`:
 | --- | --- | --- |
 | EXP-05 | EXP-05 a split dinner counts his part in its category and the others in Deuda | And Deuda goes down when one of them gives it back |
 | EXP-07 | EXP-07 a split dinner with a card counts when he pays the statement, and it is still one purchase | |
+
+What is about to be saved, in `test/draft.test.ts`, and the days, in `test/reading.test.ts`:
+
+| Requirement | Test | What it proves |
+| --- | --- | --- |
+| EXP-05, PHR-14 | PHR-14, LOAD-02 if he corrects the amount, the equal parts follow it… · EXP-05 the parts he entered win over the phrase… | |
+| EXP-05 | EXP-05 what others owe him of an expense goes to Deuda, and the day still has all that went out | In Días, only his part has the colour of its category |
+
+On a phone, in `e2e/debts.spec.ts`:
+
+| Requirement | Test | What it proves |
+| --- | --- | --- |
+| EXP-05, PHR-14 | he loads a dinner that is split, and each one appears in Te deben | He sees and corrects the parts before saving; they cannot be more than the whole |
+| EXP-05, MOV-01 | he splits an expense that was already saved | And takes the part out again |

@@ -44,9 +44,9 @@ function row(one) {
 
 // ---------- adding and changing ----------
 
-/** The categories and sub-categories he can choose. */
+/** The categories and sub-categories he can choose. Deuda too, for what somebody else gives him back; the charges of a card come from its statement. */
 export const categoryOptions = (chosen) =>
-  tree(data.categories.filter(({ id, archivedAt, role }) => id === chosen || (!archivedAt && !role))).flatMap(({ category, inside }) =>
+  tree(data.categories.filter(({ id, archivedAt, role }) => id === chosen || (!archivedAt && role !== "card_charges"))).flatMap(({ category, inside }) =>
     [category, ...inside].map((one) => html`<option value="${one.id}" ${one.id === chosen && "selected"}>${one === category ? "" : `${category.name} › `}${one.name}</option>`),
   );
 const monthOptions = (months) => months.map((month) => html`<option value="${month}">${capital(monthName(month))}</option>`);

@@ -54,8 +54,8 @@ Goal, not a promise: deliveries 1 and 2 by 2027-01-04, the first payday of the y
 | 17a | Screens: cards and rules (CRED-02, CRED-07, CRED-11, CRED-12, CRED-18) | Done (#34, 2026-12-31) | 13b, 16d |
 | 17b | The same: what a card purchase does to the budget, and his rules, when loading; what each category has to pay | Done (#35, 2026-12-31) | 17a |
 | 17c | The same: recurring expenses, "Se repite cada mes" and the instalments from before Guita | Done (#36, 2026-12-31) | 17b |
-| 17d | The same: Vence and the statement of a card (VIEW-05, VIEW-09, CRED-05, CRED-06, CRED-08) | In review (#37) | 17c |
-| 17 | The same: "Cobré" with what was not marked (BUD-24). **Delivery 3 in use** | In review (#38) | 17d |
+| 17d | The same: Vence and the statement of a card (VIEW-05, VIEW-09, CRED-05, CRED-06, CRED-08) | Done (#37, 2026-12-31) | 17c |
+| 17 | The same: "Cobré" with what was not marked (BUD-24). **Delivery 3 in use** | Done (#38, 2026-12-31) | 17d |
 | 18 | Specs and contracts of delivery 4 | To do | 14 |
 | 19 | Debts and splitting an expense | To do | 17, 18 |
 | 20 | Savings goals | To do | 13, 18 |

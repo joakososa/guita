@@ -378,6 +378,8 @@ describe("What the app learns", () => {
     // When a loan and an expense without category are saved
     await save({ detail: "Préstamo a Persona", categoryId: debt });
     await save({ detail: "Algo raro", categoryId: null });
+    // And what pays a debt of another category (DEBT-04)
+    await save({ detail: "Le pagué a Persona", shares: [{ person: "Persona", cents: 1_400_000, settles: true }] });
     // Then nothing is learned: "cena con Persona" is not a debt
     expect(await learned()).toEqual([]);
   });
